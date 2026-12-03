@@ -12,6 +12,8 @@ package encodes text or bytes into a symbol, renders it as SVG, canvas or
 terminal text, and decodes symbols from camera frames, screenshots and
 photographs. It runs in browsers, workers and Node.
 
+**Needs:** Node.js 22.13+ or a browser, with Rust and Kotlin builds as well. No network, no money, no account, no Nostr, no Lightning, no runtime dependencies.
+
 ```ts
 import { decode, encode, toSvg } from '@forgesworn/qr'
 
