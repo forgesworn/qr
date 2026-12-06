@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.17
+
+- Add `retail::decode` to native Rust for EAN-13, EAN-8, UPC-A and UPC-E.
+  Decode 8-bit greyscale frames and use `Reading::gtin14` as the catalogue key.
+- Add the [retail benchmark](benchmarks/retail/README.md) with generated
+  symbols, pack photographs and a comparison against ZXing on an M4 Max.
+
 ## 0.3.16
 
 - Publish the Kotlin API reference in Dokka's standard HTML format, with the

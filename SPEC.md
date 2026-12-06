@@ -1956,3 +1956,21 @@ with a dark scan line every third row across 24-pixel modules reads only
 through the pass, at the finder centres in full-picture coordinates, and
 in the polarity the `inversion` option allows; the shrink's rounding and
 dropped remainder are checked on small pictures.
+
+## Native retail barcode decoding
+
+The Rust `retail::decode` entry point accepts 8-bit luminance and a row stride
+in bytes. It returns one result after finding the same checksum-valid symbol
+on two distinct scan lines. The decoder searches in both directions along
+horizontal, vertical and tilted lines. The wider search samples more rows and
+columns with edge sharpening and a threshold based on the line's histogram.
+Invalid buffer geometry and frames with no confirmed reading return `None`.
+
+The reader implements EAN-13, EAN-8, UPC-A and UPC-E from [GS1 General
+Specifications, section 5.2](https://ref.gs1.org/standards/genspecs/).
+It recognises both UPC-E number systems 0 and 1. The displayed digits retain
+their leading zeroes and check digit. An EAN-13 symbol with an implied leading
+zero is reported as UPC-A because both have the same bars. `Reading::gtin14`
+expands UPC-E and returns the same zero-padded key whichever of the equivalent
+symbols was read. The API decodes on the caller's device from the supplied
+pixels.

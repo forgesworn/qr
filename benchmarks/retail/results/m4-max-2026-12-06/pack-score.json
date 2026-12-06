@@ -1,0 +1,59 @@
+{
+  "pack-forgesworn": {
+    "by_profile": {
+      "pack": {
+        "exact": 20,
+        "missed": 11,
+        "rejected": 0,
+        "wrong": 0
+      }
+    },
+    "exact": 20,
+    "missed": 11,
+    "negative": {},
+    "shared_exact": {
+      "frames": 6,
+      "median_us": 105.5,
+      "p95_us": 141.26
+    },
+    "wrong": 0
+  },
+  "pack-zxing": {
+    "by_profile": {
+      "pack": {
+        "exact": 7,
+        "missed": 24,
+        "rejected": 0,
+        "wrong": 0
+      }
+    },
+    "exact": 7,
+    "missed": 24,
+    "negative": {},
+    "shared_exact": {
+      "frames": 6,
+      "median_us": 67.062,
+      "p95_us": 93.354
+    },
+    "wrong": 0
+  },
+  "pack-zxing-try-harder": {
+    "by_profile": {
+      "pack": {
+        "exact": 15,
+        "missed": 16,
+        "rejected": 0,
+        "wrong": 0
+      }
+    },
+    "exact": 15,
+    "missed": 16,
+    "negative": {},
+    "shared_exact": {
+      "frames": 6,
+      "median_us": 516.458,
+      "p95_us": 1009.542
+    },
+    "wrong": 0
+  }
+}
