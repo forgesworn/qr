@@ -29,10 +29,14 @@ pixels are blended onto white. The returned `Reading` includes payload,
 orientation, polarity and finder locations. There is no camera integration,
 PNG/JPEG loader or canvas renderer in the crate.
 
+Use `retail::decode` to read EAN-13, EAN-8, UPC-A and UPC-E from 8-bit
+greyscale pixels. Its row stride is in bytes. `Reading::gtin14` returns the
+canonical 14-digit catalogue key, expanding UPC-E before padding.
+
 ## API and input contracts
 
 The supported application entry points are `encode::encode`,
-`decode::decode`, `symbol::decode_modules`, `render::to_svg` and
+`decode::decode`, `symbol::decode_modules`, `retail::decode`, `render::to_svg` and
 `render::to_terminal`, together with their option and result types.
 Version 0.3 is a pre-1.0 release: breaking API changes require a new minor
 version. The publicly accessible pipeline stages (`front`, `binarise`,

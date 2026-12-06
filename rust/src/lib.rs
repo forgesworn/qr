@@ -7,6 +7,7 @@ pub mod locate;
 pub mod place;
 pub mod refine;
 pub mod render;
+pub mod retail;
 pub mod symbol;
 pub mod tables;
 

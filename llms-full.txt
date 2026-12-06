@@ -1,4 +1,4 @@
-# @forgesworn/qr 0.3.16
+# @forgesworn/qr 0.3.17
 
 Canonical documentation: https://forgesworn.github.io/qr/
 Generated from the versioned repository documents.
@@ -87,11 +87,11 @@ the version; changes are listed in [CHANGELOG.md](https://github.com/forgesworn/
 JSR uses the same TypeScript API, including the optional WASM entry point:
 
 ```ts
-import { encode, toSvg } from 'jsr:@forgesworn/qr@0.3.16'
-import { loadWasm, wasmUrl } from 'jsr:@forgesworn/qr@0.3.16/wasm'
+import { encode, toSvg } from 'jsr:@forgesworn/qr@0.3.17'
+import { loadWasm, wasmUrl } from 'jsr:@forgesworn/qr@0.3.17/wasm'
 ```
 
-For Deno projects, `deno add jsr:@forgesworn/qr@0.3.16` adds the package to your
+For Deno projects, `deno add jsr:@forgesworn/qr@0.3.17` adds the package to your
 configuration. Continue to use npm for the ordinary Node/bundler installation.
 See [distribution](https://github.com/forgesworn/qr/blob/main/docs/DISTRIBUTION.md) for registry publication status and
 verification.
@@ -796,7 +796,7 @@ For the Maven Central distribution, configure Gradle with:
 
 ```kotlin
 repositories { mavenCentral() }
-dependencies { implementation("io.github.forgesworn:qr:0.3.16") }
+dependencies { implementation("io.github.forgesworn:qr:0.3.17") }
 ```
 
 See [distribution](https://github.com/forgesworn/qr/blob/main/docs/DISTRIBUTION.md) for publication status. The Maven group
@@ -826,7 +826,7 @@ vectors. Beyond them, its decoder was compared with the TypeScript on 603
 pictures kept outside this repository, each at four quarter turns: the
 same payload, the same location to the last bit and the same counted work
 on all 2,412 in that earlier qualification. Install the native crate with
-`cargo add forgesworn-qr@0.3.16`; see the [Rust guide](https://github.com/forgesworn/qr/blob/main/rust/README.md) and
+`cargo add forgesworn-qr@0.3.17`; see the [Rust guide](https://github.com/forgesworn/qr/blob/main/rust/README.md) and
 [API documentation](https://docs.rs/forgesworn-qr) for its input contracts.
 
 The npm package includes an optional WebAssembly backend, imported separately
@@ -1037,7 +1037,7 @@ Add the dependency from Maven Central in Gradle.
 
 ```kotlin
 repositories { mavenCentral() }
-dependencies { implementation("io.github.forgesworn:qr:0.3.16") }
+dependencies { implementation("io.github.forgesworn:qr:0.3.17") }
 ```
 
 ## Run a round trip with a padded luminance plane
@@ -1345,9 +1345,9 @@ The library itself never fetches an asset automatically.
 ## Install and pin
 
 ```sh
-npm install --save-exact @forgesworn/qr@0.3.16
-# Equivalent: pnpm add --save-exact @forgesworn/qr@0.3.16
-# Equivalent: yarn add --exact @forgesworn/qr@0.3.16
+npm install --save-exact @forgesworn/qr@0.3.17
+# Equivalent: pnpm add --save-exact @forgesworn/qr@0.3.17
+# Equivalent: yarn add --exact @forgesworn/qr@0.3.17
 ```
 
 Use `import` with Node 22.13+ or an ES2022-capable browser/bundler. The ordinary
@@ -1357,12 +1357,12 @@ backend from `@forgesworn/qr/wasm` and supply the bundled module bytes explicitl
 ## JSR installation
 
 ```sh
-deno add jsr:@forgesworn/qr@0.3.16
+deno add jsr:@forgesworn/qr@0.3.17
 ```
 
 ```ts
-import { encode, decode } from 'jsr:@forgesworn/qr@0.3.16'
-import { loadWasm, wasmUrl } from 'jsr:@forgesworn/qr@0.3.16/wasm'
+import { encode, decode } from 'jsr:@forgesworn/qr@0.3.17'
+import { loadWasm, wasmUrl } from 'jsr:@forgesworn/qr@0.3.17/wasm'
 ```
 
 The JSR package has the same API as npm. Supply WASM bytes explicitly when using
@@ -1377,7 +1377,7 @@ For Kotlin with Gradle:
 
 ```kotlin
 repositories { mavenCentral() }
-dependencies { implementation("io.github.forgesworn:qr:0.3.16") }
+dependencies { implementation("io.github.forgesworn:qr:0.3.17") }
 ```
 
 Import `dev.forgesworn.qr.*`. JVM 17 is required; only the Kotlin standard
@@ -1391,7 +1391,7 @@ under `META-INF/third-party/`. The documentation site serves the
 ## Native Rust
 
 ```sh
-cargo add forgesworn-qr@0.3.16
+cargo add forgesworn-qr@0.3.17
 ```
 
 See the [Rust guide](https://github.com/forgesworn/qr/blob/main/rust/README.md) for API contracts, pixel layout and
@@ -1566,10 +1566,14 @@ pixels are blended onto white. The returned `Reading` includes payload,
 orientation, polarity and finder locations. There is no camera integration,
 PNG/JPEG loader or canvas renderer in the crate.
 
+Use `retail::decode` to read EAN-13, EAN-8, UPC-A and UPC-E from 8-bit
+greyscale pixels. Its row stride is in bytes. `Reading::gtin14` returns the
+canonical 14-digit catalogue key, expanding UPC-E before padding.
+
 ## API and input contracts
 
 The supported application entry points are `encode::encode`,
-`decode::decode`, `symbol::decode_modules`, `render::to_svg` and
+`decode::decode`, `symbol::decode_modules`, `retail::decode`, `render::to_svg` and
 `render::to_terminal`, together with their option and result types.
 Version 0.3 is a pre-1.0 release: breaking API changes require a new minor
 version. The publicly accessible pipeline stages (`front`, `binarise`,
@@ -3589,6 +3593,24 @@ with a dark scan line every third row across 24-pixel modules reads only
 through the pass, at the finder centres in full-picture coordinates, and
 in the polarity the `inversion` option allows; the shrink's rounding and
 dropped remainder are checked on small pictures.
+
+## Native retail barcode decoding
+
+The Rust `retail::decode` entry point accepts 8-bit luminance and a row stride
+in bytes. It returns one result after finding the same checksum-valid symbol
+on two distinct scan lines. The decoder searches in both directions along
+horizontal, vertical and tilted lines. The wider search samples more rows and
+columns with edge sharpening and a threshold based on the line's histogram.
+Invalid buffer geometry and frames with no confirmed reading return `None`.
+
+The reader implements EAN-13, EAN-8, UPC-A and UPC-E from [GS1 General
+Specifications, section 5.2](https://ref.gs1.org/standards/genspecs/).
+It recognises both UPC-E number systems 0 and 1. The displayed digits retain
+their leading zeroes and check digit. An EAN-13 symbol with an implied leading
+zero is reported as UPC-A because both have the same bars. `Reading::gtin14`
+expands UPC-E and returns the same zero-padded key whichever of the equivalent
+symbols was read. The API decodes on the caller's device from the supplied
+pixels.
 
 
 ---
