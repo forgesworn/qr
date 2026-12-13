@@ -1,8 +1,8 @@
 import { imageLayout, type DecodeOptions, type ImageLike } from './image.js'
 import { invert } from './binarise.js'
 import { finderTriples, findFinders, locate, type Edges, type Location } from './locate.js'
-import { agreementRead, formatAgrees, keep, secondLook, type Candidate } from './refine.js'
-import { readSymbol, readVersion, type ModuleReader } from './symbol.js'
+import { keep, secondLook, type Candidate } from './refine.js'
+import { singleFormatAgreement, readSymbol, readVersion, type ModuleReader } from './symbol.js'
 import type { DecodeResult } from './decode.js'
 
 /** Resolve the matching pixel module. Loading the entry point performs no I/O. */
@@ -107,18 +107,21 @@ function scan({ memory, plane, edges }: Pixels, image: ImageLike, options: Decod
             return p.x >= 0 && p.y >= 0 && p.x < width && p.y < height &&
               binary.data[Math.floor(p.y) * width + Math.floor(p.x)] === 1
           }
-          const header = agreementRead(sample, size)
-          if (!header) continue
+          // The two format copies must agree in the orientation we
+          // actually decode. Only sample the payload of an eligible map.
+          let header: Candidate | undefined
           const transpose: ModuleReader = (x, y) => sample(y, x)
           for (const mirrored of [false, true]) {
             const at = mirrored ? transpose : sample
+            const format = singleFormatAgreement(at, size)
+            if (!format) continue
             const result = readSymbol(at, size)
-            if (result && formatAgrees(at, size, result.ecc, result.mask)) {
-              return { ...result, inverted, mirrored, location: points(location) }
-            }
+            if (result) return { ...result, inverted, mirrored, location: points(location) }
+            if (!header || format.distance < header.distance) header = { ...format, mirrored, location, inverted }
           }
+          if (!header) continue
           const version = readVersion(header.mirrored ? transpose : sample, size)
-          if (version === undefined || version * 4 + 17 === size) keep(candidates, { ...header, location, inverted })
+          if (version === undefined || version * 4 + 17 === size) keep(candidates, header)
         }
         // A size with agreeing format copies and a compatible version
         // justifies refinement ahead of more sizes or polarities.

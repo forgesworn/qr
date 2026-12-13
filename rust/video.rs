@@ -24,6 +24,21 @@ unsafe fn luminance(p: *mut u8, w: usize, h: usize) {
                 continue;
             }
         }
+        // Opaque pairs need no alpha blending. Each 32-bit lane holds
+        // at most 255 * 256, so the colour sums cannot carry across.
+        // At the first translucent pair finish this row one pixel at a time.
+        while i + 2 <= end {
+            let v = read(p.add(i * 4).cast::<u64>());
+            let alpha = 0xff00_0000_ff00_0000u64;
+            if v & alpha != alpha {
+                break;
+            }
+            let bits = 0x0000_00ff_0000_00ffu64;
+            let grey = (v & bits) * 77 + ((v >> 8) & bits) * 150 + ((v >> 16) & bits) * 29;
+            *p.add(i) = (grey >> 8) as u8;
+            *p.add(i + 1) = (grey >> 40) as u8;
+            i += 2;
+        }
         while i < end {
             let v = read(p.cast::<u32>().add(i));
             let grey = ((v & 255) * 77 + ((v >> 8) & 255) * 150 + ((v >> 16) & 255) * 29) >> 8;
@@ -191,18 +206,8 @@ pub unsafe extern "C" fn plane(p: *mut u8, w: usize, h: usize, c: usize, t: *mut
         }
         let limit = cutoff as u8;
         let mut i = 0;
-        // Subtract alternating pixels in four 16-bit lanes. The high
-        // byte of each result is 1 exactly when the pixel is <= limit.
-        let ones = 0x0001_0001_0001_0001u64;
-        let th = (limit as u64 + 256) * ones;
         while i + 8 <= n {
-            let pixels = read(p.add(i).cast::<u64>());
-            let a = th - (pixels & (ones * 255));
-            let v = th - ((pixels >> 8) & (ones * 255));
-            write(
-                b.add(i).cast::<u64>(),
-                ((a >> 8) & ones) | (v & (ones << 8)),
-            );
+            threshold8(p.add(i), b.add(i), limit);
             i += 8;
         }
         while i < n {
@@ -253,10 +258,8 @@ pub unsafe extern "C" fn plane(p: *mut u8, w: usize, h: usize, c: usize, t: *mut
                 let top = (y * 8).min(h - 8) * w + (x * 8).min(w - 8);
                 let th = (sum / 25.) as u8;
                 for row in 0..8 {
-                    for k in 0..8 {
-                        let i = top + row * w + k;
-                        *b.add(i) = (*p.add(i) <= th) as u8;
-                    }
+                    let i = top + row * w;
+                    threshold8(p.add(i), b.add(i), th);
                 }
             }
         }
@@ -269,6 +272,17 @@ pub unsafe extern "C" fn plane(p: *mut u8, w: usize, h: usize, c: usize, t: *mut
         }
     }
     -1
+}
+
+// Subtract alternating pixels in four 16-bit lanes. The high
+// byte of each result is 1 exactly when the pixel is <= limit.
+unsafe fn threshold8(p: *const u8, b: *mut u8, limit: u8) {
+    let ones = 0x0001_0001_0001_0001u64;
+    let th = (limit as u64 + 256) * ones;
+    let pixels = read(p.cast::<u64>());
+    let a = th - (pixels & (ones * 255));
+    let v = th - ((pixels >> 8) & (ones * 255));
+    write(b.cast::<u64>(), ((a >> 8) & ones) | (v & (ones << 8)));
 }
 
 unsafe fn equal(a: *const u8, b: *const u8, n: usize, flip: u8) -> bool {

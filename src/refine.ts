@@ -316,11 +316,16 @@ function mesh(location: Location, probe: Probe, work?: Work, late = false, colle
         for (let s = -steps; s <= steps; s++) {
           const u = s / QUARTER
           const v = j / QUARTER
-          let score = 0
-          for (let b = -2; b <= 2; b++) {
+          // Only offsets scoring at least FOUND can affect the fit.
+          // Instrumented scans still perform and count all 25 probes.
+          let score = 25
+          pattern: for (let b = -2; b <= 2; b++) {
             for (let a = -2; a <= 2; a++) {
               const p = project(cx + u + a, cy + v + b)
-              if (probe(p.x, p.y) > 0 === (Math.max(Math.abs(a), Math.abs(b)) !== 1)) score++
+              if ((probe(p.x, p.y) > 0) !== (Math.max(Math.abs(a), Math.abs(b)) !== 1)) {
+                score--
+                if (score < FOUND && !work) break pattern
+              }
             }
           }
           if (score > best) {

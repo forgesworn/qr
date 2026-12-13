@@ -98,6 +98,12 @@ it('matches the TypeScript greyscale, local thresholds and edge lists on partial
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
       return seed >>> 24
     })
+    // Keep some fully opaque rows. On others, put the first translucent
+    // pixel at either position of a pair or on an odd final pixel.
+    for (let y = 0; y < height; y++) {
+      const opaque = [width, width - 1, 6, 7, 0][y % 5]!
+      for (let x = 0; x < opaque; x++) rgba[4 * (y * width + x) + 3] = 255
+    }
     rgba.copyWithin(width * 8, width * 4, width * 8)
     const buffer = pixels.memory.buffer
     new Uint8Array(buffer, base, rgba.length).set(rgba)

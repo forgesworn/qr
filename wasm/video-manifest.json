@@ -2,7 +2,7 @@
   "abi": 1,
   "compiler": "rustc 1.96.0 (ac68faa20 2026-05-25)",
   "target": "wasm32-unknown-unknown",
-  "sourceSha256": "069827de1650b73094fc459a06a46dac38228574fb2799daa4bfdc814daa712c",
-  "sha256": "4831c3a644e76e98c43a7b3908b20b1759955e2cc73a7d358b26b7d918fa98eb",
-  "bytes": 3429
+  "sourceSha256": "d61071dd1e08d52a49b40f2a22f4052569afcf22e77afe5d04b6b50807e0daba",
+  "sha256": "e11738039c3c1f58f6537d5b64b6b7f0575021603cca295fffcdff2ed0acee59",
+  "bytes": 3635
 }
