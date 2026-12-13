@@ -93,7 +93,7 @@ function scan({ memory, plane, edges }: Pixels, image: ImageLike, options: Decod
     if (inversion === (inverted ? 'normal' : 'inverted')) continue
     const binary = inverted ? invert(bits) : bits
     for (const tolerance of [0.5, 0.8]) {
-      const [triple] = finderTriples(binary, findFinders(binary, tolerance, undefined, changes))
+      const [triple] = finderTriples(binary, findFinders(binary, tolerance, undefined, changes, thin ? 2 : 1))
       if (!triple) continue
       const first = locate(binary, triple, undefined, undefined, changes)
       if (!first.length) continue

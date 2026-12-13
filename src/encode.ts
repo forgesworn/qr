@@ -138,51 +138,21 @@ export function encode(data: string | Uint8Array, options: EncodeOptions | null 
   const parts = plan(version)
   const band = countBand(version)
   const capacity = dataCodewords(version, ecc) * 8
-  const bits: number[] = []
-  if (options.eci === true && parts.some((p) => p.mode === 'byte')) {
-    push(bits, ECI_MODE, 4)
-    push(bits, ECI_UTF8, 8)
-  }
-  for (const part of parts) {
-    push(bits, MODE_BITS[part.mode], 4)
-    push(bits, part.data.length, COUNT_BITS[part.mode][band])
-    appendData(bits, part)
-  }
-  for (let i = 0; i < 4 && bits.length < capacity; i++) bits.push(0)
-  while (bits.length % 8 !== 0) bits.push(0)
-  const codewords = new Uint8Array(capacity / 8)
-  for (let i = 0; i < bits.length; i += 8) {
-    let byte = 0
-    for (let j = 0; j < 8; j++) byte = (byte << 1) | bits[i + j]!
-    codewords[i / 8] = byte
-  }
-  for (let i = bits.length / 8, pad = 0xec; i < codewords.length; i++, pad ^= 0xec ^ 0x11) codewords[i] = pad
-
+  const codewords = writeParts(parts, band, capacity / 8, options.eci === true)
   const stream = interleave(codewords, version, ecc)
-  const grid = new Grid(version)
-  grid.placeData(stream)
-
-  let chosen = mask ?? 0
+  let chosen: number
   let modules: Uint8Array
   if (mask === undefined) {
-    let best = Infinity
-    let bestModules: Uint8Array = new Uint8Array(0)
-    for (let m = 0; m < 8; m++) {
-      const candidate = grid.render(ecc, m)
-      const score = penalty(candidate, grid.size, best)
-      if (score < best) {
-        best = score
-        chosen = m
-        bestModules = candidate
-      }
-    }
-    modules = bestModules
+    ({ chosen, modules } = selectMask(version, ecc, stream))
   } else {
-    modules = grid.render(ecc, chosen)
+    const grid = new Grid(version)
+    grid.placeData(stream)
+    chosen = mask
+    modules = grid.render(ecc, mask)
   }
   const segments = parts.map((p) => ({ mode: p.mode, count: p.data.length }))
   const mode = MODES[Math.max(...parts.map((p) => MODES.indexOf(p.mode)))]!
-  return { version, ecc, mask: chosen, mode, segments, size: grid.size, modules }
+  return { version, ecc, mask: chosen, mode, segments, size: 17 + 4 * version, modules }
 }
 
 /** A Uint8Array (a Buffer is one), also from another realm, where instanceof would say no. */
@@ -253,8 +223,10 @@ function singlePart(data: string | Uint8Array, requested: Mode | undefined): Par
     for (const c of data) if (!ALPHANUMERIC.includes(c)) throw new RangeError(`Not in the alphanumeric set: ${c}`)
     return { mode: requested, data }
   }
-  if (requested === 'byte') return { mode: requested, data: utf8(data) }
-  return data === '' ? { mode: 'byte', data: new Uint8Array(0) } : undefined
+  // No competing segmentation can save bits for either of these inputs.
+  if (requested === 'byte' || !/[0-9A-Z $%*+./:-]/.test(data)) return { mode: 'byte', data: utf8(data) }
+  if (/^[0-9]+$/.test(data)) return { mode: 'numeric', data }
+  return undefined
 }
 
 /** Bits of the whole stream before the terminator: one ECI designator if any, then each segment. */
@@ -275,96 +247,123 @@ function dataLength(mode: Mode, n: number): number {
   return n * 8
 }
 
-function appendData(bits: number[], { mode, data }: Part): void {
-  if (mode === 'byte') {
-    for (const b of data as Uint8Array) push(bits, b, 8)
-    return
+function writeParts(parts: readonly Part[], band: 0 | 1 | 2, capacity: number, eci: boolean): Uint8Array {
+  // A field of at most 16 bits starting at any bit offset spans at most
+  // three bytes. Two spare bytes let the final write use the same window.
+  const words = new Uint8Array(capacity + 2)
+  let offset = 0
+  function write(value: number, length: number): void {
+    const i = offset >>> 3
+    const field = value << (24 - (offset & 7) - length)
+    words[i]! |= field >>> 16
+    words[i + 1] = field >>> 8
+    words[i + 2] = field
+    offset += length
   }
-  const text = data as string
-  if (mode === 'numeric') {
-    for (let i = 0; i < text.length; i += 3) {
-      const group = text.slice(i, i + 3)
-      push(bits, Number(group), group.length * 3 + 1)
-    }
-  } else {
-    for (let i = 0; i < text.length; i += 2) {
-      const a = ALPHANUMERIC.indexOf(text[i]!)
-      if (i + 1 < text.length) push(bits, a * 45 + ALPHANUMERIC.indexOf(text[i + 1]!), 11)
-      else push(bits, a, 6)
+  if (eci && parts.some(p => p.mode === 'byte')) write((ECI_MODE << 8) | ECI_UTF8, 12)
+  for (const { mode, data } of parts) {
+    write(MODE_BITS[mode], 4)
+    write(data.length, COUNT_BITS[mode][band])
+    if (typeof data !== 'string') {
+      for (let i = 0; i < data.length; i++) write(data[i]!, 8)
+    } else if (mode === 'numeric') {
+      for (let i = 0; i < data.length; i += 3) {
+        const count = Math.min(data.length - i, 3)
+        let value = data.charCodeAt(i) - 48
+        if (count > 1) value = value * 10 + data.charCodeAt(i + 1) - 48
+        if (count > 2) value = value * 10 + data.charCodeAt(i + 2) - 48
+        write(value, count * 3 + 1)
+      }
+    } else {
+      for (let i = 0; i < data.length; i += 2) {
+        const a = ALPHANUMERIC.indexOf(data[i]!)
+        if (i + 1 < data.length) write(a * 45 + ALPHANUMERIC.indexOf(data[i + 1]!), 11)
+        else write(a, 6)
+      }
     }
   }
+  // The zero-filled tail already holds the terminator (up to four bits)
+  // and byte alignment. Only the alternating pad codewords remain.
+  for (let i = Math.ceil((offset + 4) / 8), pad = 0xec; i < capacity; i++, pad ^= 0xec ^ 0x11) words[i] = pad
+  return words
 }
 
-// Optimal segmentation (SPEC.md, Mode). The state before a character is the
-// open segment: 0 none, 1-3 numeric holding 3k, 3k+1 or 3k+2 digits, 4-5
-// alphanumeric holding an even or odd count, 6 byte. Costs are whole bits, so
-// totals and ties are exact. A backward pass gives each state's cheapest
-// (bits, segments) to the end; the forward walk takes the first mode, in the
-// order numeric, alphanumeric, byte, that keeps that optimum.
-const STATE_MODE = [-1, 0, 0, 0, 1, 1, 2]
-/** Bits for one more character in each state's segment (times the UTF-8 length in byte mode), and the state after it. */
-const STEP_BITS = [0, 4, 3, 3, 6, 5, 8]
-const STEP_NEXT = [0, 2, 3, 1, 5, 4, 6]
-/** The state whose step a new segment's first character takes, per mode. */
-const OPENING = [1, 4, 6]
-
 interface Text {
-  readonly cps: readonly number[]
-  /** Per character: 0 digit, 1 other alphanumeric, 2 anything else. */
-  readonly kinds: readonly number[]
-  readonly lengths: readonly number[]
-  /** Data bits with every character in its cheapest mode, no headers. */
+  readonly bytes: Uint8Array
+  /** Per byte, 0 digit, 1 other alphanumeric, 2 anything else. */
+  readonly kinds: Uint8Array
   readonly floor: number
 }
 
 function analyse(text: string): Text {
-  // Over 16384 code units is over 8192 characters, more than any symbol holds.
-  if (text.length > 16384) return { cps: [], kinds: [], lengths: [], floor: Infinity }
-  const cps = codePoints(text)
-  const kinds = cps.map((cp) => (cp >= 0x30 && cp <= 0x39 ? 0 : cp < 0x80 && ALPHANUMERIC.includes(String.fromCharCode(cp)) ? 1 : 2))
-  const lengths = cps.map((cp) => (cp < 0x80 ? 1 : cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4))
-  let floor = 0
-  for (let i = 0; i < cps.length; i++) floor += kinds[i] === 0 ? 10 / 3 : kinds[i] === 1 ? 5.5 : 8 * lengths[i]!
-  return { cps, kinds, lengths, floor }
+  // Every byte of a multi-byte character requires byte mode. A segment
+  // boundary inside it would only add a header, so bytes suffice here.
+  const bytes = utf8(text)
+  const kinds = new Uint8Array(bytes.length)
+  let sixths = 0
+  for (let i = 0; i < bytes.length; i++) {
+    const c = bytes[i]!
+    const kind = c >= 48 && c <= 57 ? 0 : c < 128 && ALPHANUMERIC.includes(String.fromCharCode(c)) ? 1 : 2
+    kinds[i] = kind
+    sixths += kind === 0 ? 20 : kind === 1 ? 33 : 48
+  }
+  return { bytes, kinds, floor: sixths / 6 }
 }
 
 /** The segments with the fewest bits at this band, with SPEC.md's tie-breaks. */
-function optimalParts({ cps, kinds, lengths }: Text, band: 0 | 1 | 2): Part[] {
-  const n = cps.length
-  const head = MODES.map((m) => 4 + COUNT_BITS[m][band])
-  // Cost to the end from each (position, state), as bits * 8192 + segments.
-  // Fewer than 8192 segments: text past the floor check has under 7100 characters.
-  const cost = new Float64Array((n + 1) * 7)
-  const via = (i: number, s: number, m: number): number => {
-    const open = STATE_MODE[s] !== m
-    const t = open ? OPENING[m]! : s
-    return (STEP_BITS[t]! * (m === 2 ? lengths[i]! : 1) + (open ? head[m]! : 0)) * 8192 + (open ? 1 : 0) +
-      cost[(i + 1) * 7 + STEP_NEXT[t]!]!
-  }
-  for (let i = n - 1; i >= 0; i--) {
-    for (let s = 0; s < 7; s++) {
-      let best = Infinity
-      for (let m = kinds[i]!; m < 3; m++) best = Math.min(best, via(i, s, m))
-      cost[i * 7 + s] = best
-    }
+function optimalParts({ bytes, kinds }: Text, band: 0 | 1 | 2): Part[] {
+  // The cost is lexicographic in (bits, segments). The floor check
+  // admits fewer than 7100 bytes, so a bit always outweighs all headers.
+  const bit = 8192
+  const numeric = (4 + COUNT_BITS.numeric[band]) * bit + 1
+  const alpha = (4 + COUNT_BITS.alphanumeric[band]) * bit + 1
+  const byte = (4 + COUNT_BITS.byte[band]) * bit + 1
+  const plan = new Uint8Array(bytes.length)
+
+  // Keep only the next suffix's costs for each open segment. Numeric
+  // counts are modulo three, alphanumeric counts modulo two.
+  let n0 = 0, n1 = 0, n2 = 0, even = 0, odd = 0, binary = 0
+  for (let i = bytes.length - 1; i >= 0; i--) {
+    const digit = kinds[i] === 0, alnum = kinds[i] !== 2
+    const a = digit ? n1 + 4 * bit : Infinity
+    const b = digit ? n2 + 3 * bit : Infinity
+    const c = digit ? n0 + 3 * bit : Infinity
+    const e = alnum ? odd + 6 * bit : Infinity
+    const o = alnum ? even + 5 * bit : Infinity
+    const d = binary + 8 * bit
+    const best = Math.min(a + numeric, e + alpha, d + byte)
+    const mode = best === a + numeric ? 0 : best === e + alpha ? 1 : 2
+    // Low two bits choose a new segment. Each higher bit says whether
+    // to continue one of the six states instead. Numeric wins all ties,
+    // alphanumeric beats byte, and reopening the same mode costs more.
+    let flags = mode
+    if (a <= best) flags |= 4
+    if (b <= best) flags |= 8
+    if (c <= best) flags |= 16
+    if (e < best || (e === best && mode === 2)) flags |= 32
+    if (o < best || (o === best && mode === 2)) flags |= 64
+    if (d < best) flags |= 128
+    plan[i] = flags
+    n0 = Math.min(best, a)
+    n1 = Math.min(best, b)
+    n2 = Math.min(best, c)
+    even = Math.min(best, e)
+    odd = Math.min(best, o)
+    binary = Math.min(best, d)
   }
   const parts: Part[] = []
-  const close = (start: number, end: number, m: number) => {
-    const slice = cps.slice(start, end)
-    parts.push({ mode: MODES[m]!, data: m === 2 ? encodeUtf8(slice) : String.fromCharCode(...slice) })
-  }
-  let state = 0
-  let start = 0
-  for (let i = 0; i < n; i++) {
-    let m = kinds[i]!
-    while (via(i, state, m) !== cost[i * 7 + state]) m++
-    if (STATE_MODE[state] !== m) {
-      if (i > 0) close(start, i, STATE_MODE[state]!)
-      start = i
+  for (let start = 0; start < bytes.length;) {
+    const m = plan[start]! & 3
+    let flag = m === 0 ? 8 : m === 1 ? 64 : 128
+    let end = start + 1
+    while (end < bytes.length && (plan[end]! & flag)) {
+      flag = flag === 16 ? 4 : flag === 64 ? 32 : flag === 128 ? 128 : flag * 2
+      end++
     }
-    state = STEP_NEXT[STATE_MODE[state] !== m ? OPENING[m]! : state]!
+    const data = bytes.subarray(start, end)
+    parts.push({ mode: MODES[m]!, data: m === 2 ? data : String.fromCharCode(...data) })
+    start = end
   }
-  close(start, n, STATE_MODE[state]!)
   return parts
 }
 
@@ -398,7 +397,7 @@ function encodeUtf8(cps: readonly number[]): Uint8Array {
 
 /** UTF-8 bytes of `text`, with lone surrogates as U+FFFD (as TextEncoder does). */
 export function utf8(text: string): Uint8Array {
-  return encodeUtf8(codePoints(text))
+  return typeof TextEncoder === 'undefined' ? encodeUtf8(codePoints(text)) : new TextEncoder().encode(text)
 }
 
 export function blocksFor(version: number, ecc: ErrorCorrection): readonly [number, number, number, number] {
@@ -408,10 +407,6 @@ export function blocksFor(version: number, ecc: ErrorCorrection): readonly [numb
 function dataCodewords(version: number, ecc: ErrorCorrection): number {
   const [, g1, d1, g2] = blocksFor(version, ecc)
   return g1 * d1 + g2 * (d1 + 1)
-}
-
-function push(bits: number[], value: number, length: number): void {
-  for (let i = length - 1; i >= 0; i--) bits.push((value >>> i) & 1)
 }
 
 // Reed-Solomon over GF(256), primitive polynomial x^8 + x^4 + x^3 + x^2 + 1.
@@ -429,12 +424,8 @@ export function gfMul(a: number, b: number): number {
   return a === 0 || b === 0 ? 0 : EXP[LOG[a]! + LOG[b]!]!
 }
 
-const generators = new Map<number, Uint8Array>()
-
 /** Monic generator polynomial of the given degree, highest coefficient first. */
 function generator(degree: number): Uint8Array {
-  const cached = generators.get(degree)
-  if (cached) return cached
   let poly = new Uint8Array([1])
   for (let i = 0; i < degree; i++) {
     const next = new Uint8Array(poly.length + 1)
@@ -444,37 +435,47 @@ function generator(degree: number): Uint8Array {
     }
     poly = next
   }
-  generators.set(degree, poly)
   return poly
 }
 
-function remainder(data: Uint8Array, degree: number): Uint8Array {
-  const gen = generator(degree)
-  const out = new Uint8Array(degree)
-  for (const byte of data) {
-    const factor = byte ^ out[0]!
-    out.copyWithin(0, 1)
-    out[degree - 1] = 0
-    for (let i = 0; i < degree; i++) out[i]! ^= gfMul(gen[i + 1]!, factor)
-  }
-  return out
-}
+// One row per possible leading byte. A generator has at most 31
+// coefficients, so eight 32-bit words hold any scaled polynomial.
+const products: (Uint32Array | undefined)[] = []
 
 function interleave(codewords: Uint8Array, version: number, ecc: ErrorCorrection): Uint8Array {
-  const [ecPerBlock, g1, d1, g2] = blocksFor(version, ecc)
-  const data: Uint8Array[] = []
-  const checks: Uint8Array[] = []
-  for (let b = 0, offset = 0; b < g1 + g2; b++) {
-    const length = b < g1 ? d1 : d1 + 1
-    const block = codewords.subarray(offset, offset + length)
-    offset += length
-    data.push(block)
-    checks.push(remainder(block, ecPerBlock))
+  const [degree, short, width, long] = blocksFor(version, ecc)
+  let table = products[degree]
+  if (!table) {
+    const poly = generator(degree)
+    table = products[degree] = new Uint32Array(256 * 8)
+    for (let v = 1; v < 256; v++) {
+      for (let k = 0; k <= degree; k++) table[v * 8 + (k >>> 2)]! |= gfMul(poly[k]!, v) << ((k & 3) * 8)
+    }
   }
-  const out = new Uint8Array(codewords.length + (g1 + g2) * ecPerBlock)
-  let k = 0
-  for (let i = 0; i <= d1; i++) for (const block of data) if (i < block.length) out[k++] = block[i]!
-  for (let i = 0; i < ecPerBlock; i++) for (const block of checks) out[k++] = block[i]!
+  const blocks = short + long
+  const length = width * blocks + long
+  const out = new Uint8Array(length + blocks * degree)
+  const row = new Uint8Array(width + 1 + 32)
+  const view = new DataView(row.buffer)
+  const words = Math.ceil((degree + 1) / 4)
+  for (let b = 0, p = 0; b < blocks; b++) {
+    const count = width + (b < short ? 0 : 1)
+    for (let k = 0; k < count; k++) {
+      row[k] = codewords[p++]!
+      out[k * blocks + b - (k === width ? short : 0)] = row[k]!
+    }
+    // Divide the zero-extended data in place, cancelling the leading
+    // coefficient at each step. DataView permits unaligned XORs.
+    row.fill(0, count)
+    for (let k = 0; k < count; k++) {
+      const start = row[k]! * 8
+      for (let j = 0; j < words; j++) {
+        const at = k + j * 4
+        view.setUint32(at, view.getUint32(at, true) ^ table[start + j]!, true)
+      }
+    }
+    for (let k = 0; k < degree; k++) out[length + b + k * blocks] = row[count + k]!
+  }
   return out
 }
 
@@ -484,11 +485,44 @@ export const FORMAT_COORDS: readonly (readonly [number, number])[] = [
   [7, 8], [5, 8], [4, 8], [3, 8], [2, 8], [1, 8], [0, 8],
 ]
 
-export class Grid {
+const PLACEMENTS: (Uint16Array | undefined)[] = []
+
+/**
+ * The modules of a version that carry the bit stream, in the order the
+ * standard places it: two columns at a time from the right, snaking up and
+ * down, skipping the function patterns. Each is y * 256 + x. Worked out once
+ * a version and kept.
+ */
+export function placement(version: number): Uint16Array {
+  let places = PLACEMENTS[version]
+  if (places === undefined) {
+    const grid = new Layout(version)
+    const size = grid.size
+    const found = new Uint16Array(size * size)
+    let count = 0
+    let upward = true
+    for (let right = size - 1; right >= 1; right -= 2) {
+      if (right === 6) right = 5
+      for (let step = 0; step < size; step++) {
+        const y = upward ? size - 1 - step : step
+        for (let i = 0; i < 2; i++) {
+          const x = right - i
+          if (!grid.isReserved(x, y)) found[count++] = (y << 8) | x
+        }
+      }
+      upward = !upward
+    }
+    places = found.subarray(0, count)
+    PLACEMENTS[version] = places
+  }
+  return places
+}
+
+class Layout {
   readonly size: number
-  private readonly base: Uint8Array
-  private readonly reserved: Uint8Array
-  private readonly version: number
+  protected readonly base: Uint8Array
+  protected readonly reserved: Uint8Array
+  protected readonly version: number
 
   constructor(version: number) {
     this.version = version
@@ -552,25 +586,16 @@ export class Grid {
       }
     }
   }
+}
 
-  /** Zigzag placement of the final codeword stream; remainder bits are light. */
+export class Grid extends Layout {
+  /** Zigzag placement of the final codeword stream. Remainder bits are light. */
   placeData(stream: Uint8Array): void {
-    const s = this.size
-    const total = stream.length * 8
-    let bit = 0
-    let upward = true
-    for (let right = s - 1; right >= 1; right -= 2) {
-      if (right === 6) right = 5
-      for (let step = 0; step < s; step++) {
-        const y = upward ? s - 1 - step : step
-        for (let i = 0; i < 2; i++) {
-          const x = right - i
-          if (this.reserved[y * s + x]) continue
-          if (bit < total) this.base[y * s + x] = (stream[bit >>> 3]! >>> (7 - (bit & 7))) & 1
-          bit++
-        }
-      }
-      upward = !upward
+    const positions = placement(this.version)
+    const end = Math.min(positions.length, stream.length * 8)
+    for (let i = 0; i < end; i++) {
+      const pos = positions[i]!
+      this.base[(pos >>> 8) * this.size + (pos & 255)] = (stream[i >>> 3]! >>> (7 - (i & 7))) & 1
     }
   }
 
@@ -631,54 +656,155 @@ export function versionBits(version: number): number {
   return (version << 12) | rem
 }
 
-/**
- * Mask penalty per ISO/IEC 18004 section 7.8.3, scoring the finished symbol.
- * At `limit` the candidate cannot win: remaining penalties are non-negative.
- * Without a limit this returns the exact score.
- */
+// For every group of 16 module positions, store one word per row then
+// one per column. Each direction can then be scored with the same shifts.
+function put(words: Uint32Array, size: number, x: number, y: number, bit: number): void {
+  words[(x >>> 4) * size * 2 + y]! |= bit << (x & 15)
+  words[(y >>> 4) * size * 2 + size + x]! |= bit << (y & 15)
+}
+
+function packed(modules: Uint8Array, size: number): Uint32Array {
+  const words = new Uint32Array(2 * size * (Math.ceil(size / 16) + 1))
+  for (let y = 0, i = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) put(words, size, x, y, modules[i++]!)
+  }
+  extend(words, size)
+  return words
+}
+
+// Each word needs four preceding and ten following modules for runs
+// crossing the boundary. The preceding group has already shifted left.
+// One empty group at the end supplies zeros to the last real group.
+function extend(words: Uint32Array, size: number): void {
+  const step = size * 2
+  for (let i = 0; i < words.length - step; i++) {
+    const before = i < step ? 0 : (words[i - step]! >>> 16) & 15
+    words[i] = before | (words[i]! << 4) | (words[i + step]! << 20)
+  }
+}
+
+interface Templates {
+  version: number
+  masks: Uint32Array[]
+  targets: Uint32Array
+}
+
+// Bound retained mask data even if an application cycles through all 40 versions.
+const templates: (Templates | undefined)[] = []
+
+function selectMask(version: number, ecc: ErrorCorrection, stream: Uint8Array): { chosen: number; modules: Uint8Array } {
+  const size = 17 + version * 4
+  let table = templates[version % 8]
+  if (table?.version !== version) {
+    const layout = new Grid(version)
+    const masks: Uint32Array[] = []
+    for (let m = 0; m < 8; m++) masks.push(packed(layout.render('M', m), size))
+    // Cache the two destinations of each bit. Each half holds a
+    // 12-bit word index (at most 11 * 354 + 176 = 4070) and a shift.
+    // The column half omits its constant offset of one side length.
+    const positions = placement(version)
+    const targets = new Uint32Array(positions.length)
+    for (let i = 0; i < positions.length; i++) {
+      const x = positions[i]! & 255, y = positions[i]! >>> 8
+      const row = (x >>> 4) * size * 2 + y
+      const column = (y >>> 4) * size * 2 + x
+      targets[i] = row | ((x & 15) << 12) | (column << 16) | ((y & 15) << 28)
+    }
+    table = templates[version % 8] = { version, masks, targets }
+  }
+
+  const data = new Uint32Array(table.masks[0]!.length)
+  const targets = table.targets
+  for (let i = 0; i < stream.length * 8; i++) {
+    const at = targets[i]!
+    const bit = (stream[i >>> 3]! >>> (7 - (i & 7))) & 1
+    data[at & 4095]! |= bit << ((at >>> 12) & 15)
+    data[size + ((at >>> 16) & 4095)]! |= bit << (at >>> 28)
+  }
+  // The BCH code is linear. Changing level flips the same format bits
+  // for all eight masks, so apply the difference to the shared plane.
+  if (ecc !== 'M') {
+    const delta = formatBits(ecc, 0) ^ formatBits('M', 0)
+    for (let i = 0; i < 15; i++) {
+      const bit = (delta >>> i) & 1
+      const [x, y] = FORMAT_COORDS[i]!
+      put(data, size, x, y, bit)
+      put(data, size, i < 8 ? size - 1 - i : 8, i < 8 ? 8 : size - 15 + i, bit)
+    }
+  }
+  extend(data, size)
+  let best = Infinity, chosen = 0
+  for (let m = 0; m < 8; m++) {
+    const score = packedPenalty(data, table.masks[m]!, size, best)
+    if (score < best) {
+      chosen = m
+      best = score
+    }
+  }
+  const modules = new Uint8Array(size * size)
+  const mask = table.masks[chosen]!
+  for (let y = 0, i = 0; y < size; y++) {
+    for (let x = 0; x < size; x += 16) {
+      const j = (x >>> 4) * size * 2 + y
+      const bits = (data[j]! ^ mask[j]!) >>> 4
+      for (let b = 0; b < 16 && x + b < size; b++) modules[i++] = (bits >>> b) & 1
+    }
+  }
+  return { chosen, modules }
+}
+
+let bitCounts: Uint8Array | undefined
+
+/** Limit start positions to those with a complete window inside this symbol. */
+function low(n: number): number {
+  return (1 << Math.min(16, Math.max(0, n))) - 1
+}
+
+/** Mask penalty on a finished grid, also used to test arbitrary patterns. */
 export function penalty(modules: Uint8Array, size: number, limit = Infinity): number {
-  let score = 0
-  let dark = 0
-  for (let y = 0; y < size; y++) {
-    let rowRun = 0
-    let colRun = 0
-    let rowBits = 0
-    let colBits = 0
-    for (let x = 0; x < size; x++) {
-      const here = modules[y * size + x]!
-      dark += here
-      if (x > 0 && here === modules[y * size + x - 1]) rowRun++
-      else {
-        if (rowRun >= 5) score += rowRun - 2
-        rowRun = 1
-      }
-      const down = modules[x * size + y]!
-      if (x > 0 && down === modules[(x - 1) * size + y]) colRun++
-      else {
-        if (colRun >= 5) score += colRun - 2
-        colRun = 1
-      }
-      if (x < size - 1 && y < size - 1 &&
-          here === modules[y * size + x + 1] &&
-          here === modules[(y + 1) * size + x] &&
-          here === modules[(y + 1) * size + x + 1]) score += 3
-      rowBits = (rowBits << 1) | here
-      colBits = (colBits << 1) | down
-      // 00001011101 or 10111010000. If both quiet runs exist, count the
-      // core once, when its leading quiet run was seen four steps earlier.
-      // Only in-symbol pixels count; no implied quiet zone at an edge.
-      if (x >= 10) {
-        if ((rowBits & 0x7ff) === 0x05d) score += 40
-        if ((colBits & 0x7ff) === 0x05d) score += 40
-        if ((rowBits & 0x7ff) === 0x5d0 && (x < 14 || (rowBits & 0x7800) !== 0)) score += 40
-        if ((colBits & 0x7ff) === 0x5d0 && (x < 14 || (colBits & 0x7800) !== 0)) score += 40
+  const words = packed(modules, size)
+  return packedPenalty(words, new Uint32Array(words.length), size, limit)
+}
+
+function packedPenalty(data: Uint32Array, mask: Uint32Array, size: number, limit: number): number {
+  if (!bitCounts) {
+    bitCounts = new Uint8Array(65536)
+    for (let i = 1; i < 65536; i++) bitCounts[i] = 1 + bitCounts[i & (i - 1)]!
+  }
+  const pop = bitCounts
+  let score = 0, dark = 0
+  const step = size * 2
+  for (let x = 0, base = 0; x < size; x += 16, base += step) {
+    const remaining = size - x
+    const two = low(remaining - 1), five = low(remaining - 4)
+    const left = low(remaining - 6) & (x === 0 ? ~15 : ~0), right = low(remaining - 10)
+    const first = x === 0 ? 1 : 0
+    let previous = 0
+    for (let i = 0; i < step; i++) {
+      const word = data[base + i]! ^ mask[base + i]!
+      const bits = word >>> 4
+      // Each five-module window costs one, plus two at the start of a run.
+      const same = ~(bits ^ (bits >>> 1))
+      const triple = same & (same >>> 1)
+      const runs = triple & (triple >>> 2) & five
+      const starts = runs & (first | ((word >>> 3) ^ bits))
+      // Count a 1011101 core once if either four-light run fits.
+      const core = bits & (bits >>> 2) & (bits >>> 3) & (bits >>> 4) & (bits >>> 6) & ~((bits >>> 1) | (bits >>> 5))
+      const before = word | (word >>> 1), after = bits | (bits >>> 1)
+      const quiet = (left & ~(before | (before >>> 2))) | (right & ~((after >>> 7) | (after >>> 9)))
+      score += pop[runs]! + 2 * pop[starts]! + 40 * pop[core & quiet]!
+      if (i < size) {
+        dark += pop[bits & 65535]!
+        if (i > 0) {
+          const changed = previous ^ bits
+          score += 3 * pop[same & ~(changed | (changed >>> 1)) & two]!
+        }
+        previous = bits
       }
     }
-    if (rowRun >= 5) score += rowRun - 2
-    if (colRun >= 5) score += colRun - 2
+    // Further penalties cannot make this candidate win, even on a tie.
     if (score >= limit) return score
   }
   const total = size * size
-  score += Math.floor((Math.abs(dark * 2 - total) * 10) / total) * 10
-  return score
+  return score + Math.floor(Math.abs(dark * 2 - total) * 10 / total) * 10
 }

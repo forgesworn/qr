@@ -3,25 +3,13 @@
 // with their module centres moved onto the edges the picture shows, sampling
 // grey rather than black and white.
 import { thresholds, thresholdAt, type Luminance, type Thresholds } from './binarise.js'
-import { EC_ORDER, FORMAT_COORDS, formatBits, type ErrorCorrection } from './encode.js'
+import type { ErrorCorrection } from './encode.js'
 import type { Location, Point, Work } from './locate.js'
-import { readSymbol, readVersion, type ModuleReader, type Payload } from './symbol.js'
+import { singleFormatAgreement, readSymbol, readVersion, type ModuleReader, type Payload } from './symbol.js'
 import { ALIGNMENT_CENTRES } from './tables.js'
 
-/** Both format copies within this many bits of the same format word. */
-const AGREEMENT = 2
 /** Maps read again, at most, per decode. */
 export const SECOND_LOOKS = 4
-
-const FORMATS: readonly { bits: number; ecc: ErrorCorrection; mask: number }[] = EC_ORDER.flatMap((ecc) =>
-  [0, 1, 2, 3, 4, 5, 6, 7].map((mask) => ({ bits: formatBits(ecc, mask), ecc, mask })),
-)
-
-function popcount(n: number): number {
-  let c = 0
-  for (; n !== 0; n &= n - 1) c++
-  return c
-}
 
 /** A failed map retained for refinement, with its header evidence and polarity. */
 export interface Candidate {
@@ -36,8 +24,7 @@ export interface Candidate {
 
 /**
  * The format word both copies are nearest, read from sampled modules, when
- * both lie within AGREEMENT bits of it; straight before mirrored, and within
- * each the first word in level and mask order.
+ * both lie within two bits of it. Prefer straight on a tie.
  */
 export function agreement(
   modules: Uint8Array,
@@ -54,38 +41,20 @@ export function agreementRead(
   let best: { mirrored: boolean; ecc: ErrorCorrection; mask: number; distance: number } | undefined
   for (const mirrored of [false, true]) {
     const at = mirrored ? (x: number, y: number) => read(y, x) : read
-    let first = 0
-    let second = 0
-    for (let i = 14; i >= 0; i--) {
-      const [x, y] = FORMAT_COORDS[i]!
-      first = (first << 1) | (at(x, y) ? 1 : 0)
-      second = (second << 1) | (at(i < 8 ? size - 1 - i : 8, i < 8 ? 8 : size - 7 + (i - 8)) ? 1 : 0)
-    }
-    for (const f of FORMATS) {
-      const distance = Math.max(popcount(f.bits ^ first), popcount(f.bits ^ second))
-      if (distance <= AGREEMENT && (best === undefined || distance < best.distance)) {
-        best = { mirrored, ecc: f.ecc, mask: f.mask, distance }
-      }
-    }
+    const format = singleFormatAgreement(at, size)
+    if (format && (!best || format.distance < best.distance)) best = { mirrored, ...format }
   }
   return best
 }
 
 /**
- * True when both format copies, read through `read`, lie within AGREEMENT
+ * True when both format copies, read through `read`, lie within two
  * bits of the format word for this level and mask. A read at reduced size
  * counts only then (SPEC.md, decoder step 9).
  */
 export function formatAgrees(read: ModuleReader, size: number, ecc: ErrorCorrection, mask: number): boolean {
-  const bits = formatBits(ecc, mask)
-  let first = 0
-  let second = 0
-  for (let i = 14; i >= 0; i--) {
-    const [x, y] = FORMAT_COORDS[i]!
-    first = (first << 1) | (read(x, y) ? 1 : 0)
-    second = (second << 1) | (read(i < 8 ? size - 1 - i : 8, i < 8 ? 8 : size - 7 + (i - 8)) ? 1 : 0)
-  }
-  return popcount(bits ^ first) <= AGREEMENT && popcount(bits ^ second) <= AGREEMENT
+  const format = singleFormatAgreement(read, size)
+  return format?.ecc === ecc && format.mask === mask
 }
 
 /**
@@ -532,22 +501,6 @@ export function secondLook(image: Luminance, t: Thresholds, candidate: Candidate
   return undefined
 }
 
-
-/** The existing strict format rule for one supplied orientation, without cross-orientation ranking. */
-export function singleFormatAgreement(read: ModuleReader, size: number): { ecc: ErrorCorrection; mask: number; distance: number } | undefined {
-  let first = 0
-  let second = 0
-  for (let i = 14; i >= 0; i--) {
-    const [x, y] = FORMAT_COORDS[i]!
-    first = (first << 1) | (read(x, y) ? 1 : 0)
-    second = (second << 1) | (read(i < 8 ? size - 1 - i : 8, i < 8 ? 8 : size - 7 + (i - 8)) ? 1 : 0)
-  }
-  for (const f of FORMATS) {
-    const distance = Math.max(popcount(f.bits ^ first), popcount(f.bits ^ second))
-    if (distance <= AGREEMENT) return { ecc: f.ecc, mask: f.mask, distance }
-  }
-  return undefined
-}
 
 /** Six measured nodes of a three-by-three lattice; synthetic corners are refitted later. */
 export interface QuadraticMesh {

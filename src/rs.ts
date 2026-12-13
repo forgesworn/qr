@@ -32,7 +32,23 @@ export function correct(block: Uint8Array, ecCount: number): number {
   const n = block.length
   const syndromes: number[] = []
   let clean = true
-  for (let j = 0; j < ecCount; j++) {
+  // Four independent roots share the input load. Keep the scalar loop
+  // for the last group and for callers outside the QR table.
+  let j = 0
+  for (; j + 4 <= Math.min(ecCount, SYNDROME_ROOTS); j += 4) {
+    const row = j * 256
+    let a = 0, b = 0, c = 0, d = 0
+    for (let i = 0; i < n; i++) {
+      const value = block[i]!
+      a = SYNDROME_MUL[row + a]! ^ value
+      b = SYNDROME_MUL[row + 256 + b]! ^ value
+      c = SYNDROME_MUL[row + 512 + c]! ^ value
+      d = SYNDROME_MUL[row + 768 + d]! ^ value
+    }
+    syndromes.push(a, b, c, d)
+    if (a | b | c | d) clean = false
+  }
+  for (; j < ecCount; j++) {
     let s = 0
     if (j < SYNDROME_ROOTS) {
       const row = j * 256

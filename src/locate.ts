@@ -221,7 +221,7 @@ function crossRuns(image: BitImage, x: number, y: number, dx: number, dy: number
  * is how far a run may stray from its share, in modules; a blurred light
  * ring needs more than the default half module.
  */
-export function findFinders(image: BitImage, tolerance = 0.5, work?: Work, edges: Edges = edgesOf(image)): Finder[] {
+export function findFinders(image: BitImage, tolerance = 0.5, work?: Work, edges: Edges = edgesOf(image), minStep = 1): Finder[] {
   const { width, height } = image
   const found: { x: number; y: number; moduleSize: number; count: number }[] = []
   // Candidates filed by 16-pixel cell, so merging compares only nearby ones
@@ -288,7 +288,7 @@ export function findFinders(image: BitImage, tolerance = 0.5, work?: Work, edges
   }
 
   const data = image.data
-  const skip = Math.max(1, Math.min(3, Math.floor(height / 200)))
+  const skip = Math.max(minStep, Math.min(3, Math.floor(height / 200)))
   const counts = [0, 0, 0, 0, 0]
   for (let y = skip - 1; y < height; y += skip) {
     const changes = edges.row(y)
@@ -343,8 +343,8 @@ export function finderTriples(image: BitImage, finders: readonly Finder[]): [Fin
         const a = pool[i]!
         const b = pool[j]!
         const c = pool[k]!
-        const sizes = [a.moduleSize, b.moduleSize, c.moduleSize]
-        if (Math.max(...sizes) > 3 * Math.min(...sizes)) continue
+        const sa = a.moduleSize, sb = b.moduleSize, sc = c.moduleSize
+        if (Math.max(sa, sb, sc) > 3 * Math.min(sa, sb, sc)) continue
         const ab = distance(a, b)
         const bc = distance(b, c)
         const ca = distance(c, a)
