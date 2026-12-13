@@ -1,5 +1,17 @@
 # Performance and verification
 
+## M4 Max comparison with ZXing-WASM, jsQR and Paul Miller’s qr
+
+The [13 December comparison](benchmarks/2026-12-13-m4/README.md) records
+the Node and Chrome timings, exact reads, wrong results, negative
+controls, browser footprints and reproduction commands. The new source
+reads 181/184 photographs and 177/192 synthetic images with zero wrong
+texts and no false positives on 64 controls. WASM leads the warm encoder
+cases. The default still trails on static and p95 for difficult pictures.
+Paul Miller’s reader has the smallest compressed download. The
+[retail comparison](benchmarks/retail/README.md) covers Rust scan-line
+tracking and diagonal barcodes separately.
+
 ## Faster low-resolution retry and recovery of grainy symbols
 
 Baseline `37f6f8a` includes the contrast-only retry. The fourfold enlargement

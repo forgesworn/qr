@@ -13,6 +13,8 @@ use crate::symbol::{
 use crate::tables::{ALIGNMENT_CENTRES, EC_BLOCKS};
 use std::fmt;
 
+mod packed;
+
 /// Data mode of a segment.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Mode {
@@ -316,25 +318,10 @@ pub fn encode<'a>(data: impl Into<Data<'a>>, options: &Options) -> Result<QrCode
     }
 
     let stream = interleave(&codewords, version, ecc);
-    let grid = Grid::new(version, &stream);
-    let size = grid.size;
+    let size = 17 + 4 * version;
     let (chosen, modules) = match options.mask {
-        Some(m) => (m as u8, grid.render(ecc, m as u8)),
-        None => {
-            let mut best = u32::MAX;
-            let mut chosen = 0u8;
-            let mut best_modules = Vec::new();
-            for m in 0..8u8 {
-                let candidate = grid.render(ecc, m);
-                let score = penalty(&candidate, size, best);
-                if score < best {
-                    best = score;
-                    chosen = m;
-                    best_modules = candidate;
-                }
-            }
-            (chosen, best_modules)
-        }
+        Some(m) => (m as u8, Grid::new(version, &stream).render(ecc, m as u8)),
+        None => packed::choose(version, ecc, &stream),
     };
     let segments: Vec<Segment> = parts.iter().map(|p| Segment { mode: p.mode, count: p.data.len() }).collect();
     let mode = parts.iter().map(|p| p.mode).max().unwrap_or(Mode::Byte);
@@ -402,6 +389,12 @@ fn single_part(data: Data, requested: Option<Mode>) -> Result<Option<Part>, Erro
         }
         Some(Mode::Byte) => Ok(Some(Part { mode: Mode::Byte, data: text.as_bytes().to_vec() })),
         None if text.is_empty() => Ok(Some(Part { mode: Mode::Byte, data: Vec::new() })),
+        // Splitting a run of digits or byte-only characters adds headers
+        // without reducing its data cost in any count-field band.
+        None if text.as_bytes().iter().all(u8::is_ascii_digit) =>
+            Ok(Some(Part { mode: Mode::Numeric, data: text.as_bytes().to_vec() })),
+        None if text.bytes().all(|b| !ALPHANUMERIC.contains(&b)) =>
+            Ok(Some(Part { mode: Mode::Byte, data: text.as_bytes().to_vec() })),
         None => Ok(None),
     }
 }
@@ -556,16 +549,36 @@ fn generator(degree: usize) -> Vec<u8> {
     poly
 }
 
-fn remainder(data: &[u8], gen: &[u8]) -> Vec<u8> {
-    let degree = gen.len() - 1;
-    let mut out = vec![0u8; degree];
+// A QR check block has at most 30 bytes. Precompute the generator
+// multiples by degree, then shift and reduce four words at a time.
+type Products = Vec<[u64; 4]>;
+static PRODUCTS: [std::sync::OnceLock<Products>; 31] = [const { std::sync::OnceLock::new() }; 31];
+
+fn products(degree: usize) -> &'static Products {
+    PRODUCTS[degree].get_or_init(|| {
+        let poly = generator(degree);
+        (0..=255).map(|factor| {
+            let mut words = [0; 4];
+            for (i, &c) in poly[1..].iter().enumerate() {
+                words[i / 8] |= (gf_mul(c, factor) as u64) << (8 * (i % 8));
+            }
+            words
+        }).collect()
+    })
+}
+
+fn remainder(data: &[u8], table: &Products) -> [u8; 32] {
+    let mut words = [0u64; 4];
     for &byte in data {
-        let factor = byte ^ out[0];
-        out.copy_within(1.., 0);
-        out[degree - 1] = 0;
-        for i in 0..degree {
-            out[i] ^= gf_mul(gen[i + 1], factor);
+        let product = table[(byte ^ words[0] as u8) as usize];
+        for i in 0..3 {
+            words[i] = ((words[i] >> 8) | (words[i + 1] << 56)) ^ product[i];
         }
+        words[3] = (words[3] >> 8) ^ product[3];
+    }
+    let mut out = [0; 32];
+    for (dest, word) in out.chunks_exact_mut(8).zip(words) {
+        dest.copy_from_slice(&word.to_le_bytes());
     }
     out
 }
@@ -573,16 +586,16 @@ fn remainder(data: &[u8], gen: &[u8]) -> Vec<u8> {
 /// Data codewords interleaved by index across blocks, then the check codewords the same way.
 fn interleave(codewords: &[u8], version: usize, ecc: Ecc) -> Vec<u8> {
     let [ec_per_block, g1, d1, g2] = blocks_for(version, ecc);
-    let gen = generator(ec_per_block);
+    let table = products(ec_per_block);
     let mut data: Vec<&[u8]> = Vec::new();
-    let mut checks: Vec<Vec<u8>> = Vec::new();
+    let mut checks = Vec::with_capacity(g1 + g2);
     let mut offset = 0;
     for b in 0..g1 + g2 {
         let length = if b < g1 { d1 } else { d1 + 1 };
         let block = &codewords[offset..offset + length];
         offset += length;
         data.push(block);
-        checks.push(remainder(block, &gen));
+        checks.push(remainder(block, table));
     }
     let mut out = Vec::with_capacity(codewords.len() + (g1 + g2) * ec_per_block);
     for i in 0..=d1 {
@@ -707,6 +720,7 @@ impl Grid {
 }
 
 /// Mask penalty per ISO/IEC 18004 section 7.8.3, scoring the finished symbol.
+#[cfg(test)]
 fn penalty(m: &[u8], size: usize, limit: u32) -> u32 {
     let mut score = 0u32;
     let mut dark = 0u32;

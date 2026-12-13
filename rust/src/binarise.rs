@@ -27,6 +27,14 @@ pub fn to_luminance(data: &[u8], width: usize, height: usize, channels: usize, r
         return Image { data: out, width, height };
     }
     for y in 0..height {
+        // Rendered codes and flat backgrounds often repeat an entire row.
+        // Compare visible bytes only, including alpha, before copying luma.
+        let start = y * row_stride * 4;
+        if y != 0 && identical_rows(&data[start..start + width * 4],
+            &data[start - row_stride * 4..start - row_stride * 4 + width * 4]) {
+            out.copy_within((y - 1) * width..y * width, y * width);
+            continue;
+        }
         for x in 0..width {
             let i = (y * row_stride + x) * 4;
             let a = data[i + 3] as u32;
@@ -36,6 +44,12 @@ pub fn to_luminance(data: &[u8], width: usize, height: usize, channels: usize, r
         }
     }
     Image { data: out, width, height }
+}
+
+fn identical_rows(a: &[u8], b: &[u8]) -> bool {
+    let (a, tail) = a.as_chunks::<32>();
+    let (b, other) = b.as_chunks::<32>();
+    a.iter().zip(b).all(|(x, y)| x == y) && tail == other
 }
 
 /// One threshold a block of 8x8 pixels, `across` by `down`, or a single one
@@ -97,18 +111,25 @@ pub fn level_blocks(image: &Luminance) -> Option<BlockLevels> {
             let mut sum = 0i32;
             let mut min = 255i32;
             let mut max = 0i32;
-            for y in top..top + BLOCK {
-                let row = y * width + left;
-                // Once the range is wide enough only the sum affects the level.
-                if max - min > MIN_DYNAMIC_RANGE {
-                    for &v in &data[row..row + BLOCK] { sum += v as i32; }
-                    continue;
-                }
-                for &v in &data[row..row + BLOCK] {
-                    let v = v as i32;
-                    sum += v;
-                    min = min.min(v);
-                    max = max.max(v);
+            let value = data[top * width + left];
+            let repeated = [value; BLOCK];
+            if (top..top + BLOCK).all(|y| data[y * width + left..y * width + left + BLOCK] == repeated) {
+                min = value as i32;
+                max = min;
+            } else {
+                for y in top..top + BLOCK {
+                    let row = y * width + left;
+                    // Once the range is wide enough only the sum affects the level.
+                    if max - min > MIN_DYNAMIC_RANGE {
+                        for &v in &data[row..row + BLOCK] { sum += v as i32; }
+                        continue;
+                    }
+                    for &v in &data[row..row + BLOCK] {
+                        let v = v as i32;
+                        sum += v;
+                        min = min.min(v);
+                        max = max.max(v);
+                    }
                 }
             }
             let mut level = sum as f64 / (BLOCK * BLOCK) as f64;
@@ -256,12 +277,17 @@ pub fn binarise(image: &Luminance, t: &Thresholds) -> BitImage {
         let top = (by * BLOCK).min(height - BLOCK);
         for bx in 0..t.across {
             let left = (bx * BLOCK).min(width - BLOCK);
-            let above = t.values[by * t.across + bx].floor() as i32 + 1;
+            // Compare four 16-bit lanes at a time. Adding 256 to the
+            // threshold stops borrows crossing lanes. Bit 8 means pixel <= t.
+            const ONES: u64 = 0x0001_0001_0001_0001;
+            let limit = (256 + t.values[by * t.across + bx] as u64) * ONES;
             for y in top..top + BLOCK {
                 let row = y * width + left;
-                for i in row..row + BLOCK {
-                    out[i] = ((data[i] as i32) < above) as u8;
-                }
+                let pixels = u64::from_le_bytes(data[row..row + BLOCK].try_into().unwrap());
+                let even = limit - (pixels & (255 * ONES));
+                let odd = limit - ((pixels >> 8) & (255 * ONES));
+                let bits = ((even >> 8) & ONES) | (odd & (256 * ONES));
+                out[row..row + BLOCK].copy_from_slice(&bits.to_le_bytes());
             }
         }
     }
@@ -434,5 +460,41 @@ impl<'a> Reductions<'a> {
         let half = 1u16 << (shift - 1);
         let data = s.iter().map(|&v| ((v + half) >> shift) as u8).collect();
         Image { data, width: self.image.width / f, height: self.image.height / f }
+    }
+}
+
+#[cfg(test)]
+mod packed_tests {
+    use super::*;
+
+    #[test]
+    fn packed_thresholds_match_scalar_comparisons_at_overlapping_edges() {
+        let (width, height) = (67, 63);
+        let image = Luminance {
+            width, height, data: (0..width * height).map(|i| (i * 137) as u8).collect(),
+        };
+        let mut t = thresholds(&image);
+        for offset in 0..256 {
+            for (i, v) in t.values.iter_mut().enumerate() {
+                *v = ((i * 19 + offset) % 256) as f64 + 0.25;
+            }
+            let output = binarise(&image, &t);
+            for (i, &pixel) in image.data.iter().enumerate() {
+                let value = threshold_at(&t, width, height, i % width, i / width);
+                assert_eq!(output.data[i], u8::from(pixel as f64 <= value));
+            }
+        }
+    }
+
+    #[test]
+    fn repeated_rgba_rows_ignore_padding_but_include_alpha_and_the_tail() {
+        let (width, height, stride) = (17, 4, 21);
+        let mut pixels = vec![0; 4 * (stride * (height - 1) + width)];
+        pixels[4 * width] = 100;
+        pixels[4 * (2 * stride + width) - 1] = 255;
+        let grey = to_luminance(&pixels, width, height, 4, stride);
+        let mut expected = vec![255; width * height];
+        expected[3 * width - 1] = 0;
+        assert_eq!(grey.data, expected);
     }
 }

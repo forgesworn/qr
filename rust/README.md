@@ -29,14 +29,31 @@ pixels are blended onto white. The returned `Reading` includes payload,
 orientation, polarity and finder locations. There is no camera integration,
 PNG/JPEG loader or canvas renderer in the crate.
 
+For a camera that sometimes produces broadband interference,
+`decode::decode_preview` can skip apparent static. Very small symbols in
+static can be missed. Keep `decode::decode` for still pictures and any
+frame that needs the full search.
+
 Use `retail::decode` to read EAN-13, EAN-8, UPC-A and UPC-E from 8-bit
 greyscale pixels. Its row stride is in bytes. `Reading::gtin14` returns the
 canonical 14-digit catalogue key, expanding UPC-E before padding.
 
+For successive frames, reuse a `retail::Scanner::default()` and call
+`scanner.decode(pixels, width, height, stride)`. It checks two earlier
+scan lines against the new pixels and searches the entire frame again on
+failure. Both lines must agree on a checksum-valid reading in this frame.
+Call `scanner.reset()` to forget the lines and release its scratch space.
+
+Automatic mask selection caches only version-specific patterns and
+Reed–Solomon generator multiples. These tables are initialised on demand.
+Using all 40 versions costs 1,537,920 bytes of packed patterns, plus 8 KiB
+per check degree and allocation overhead. The first use of a version pays
+for building its tables. Forced masks bypass the pattern cache.
+
 ## API and input contracts
 
 The supported application entry points are `encode::encode`,
-`decode::decode`, `symbol::decode_modules`, `retail::decode`, `render::to_svg` and
+`decode::decode`, `decode::decode_preview`, `symbol::decode_modules`, `retail::decode`, `retail::Scanner`, `render::to_svg` and
 `render::to_terminal`, together with their option and result types.
 Version 0.3 is a pre-1.0 release: breaking API changes require a new minor
 version. The publicly accessible pipeline stages (`front`, `binarise`,

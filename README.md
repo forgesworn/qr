@@ -47,7 +47,7 @@ help with repeated frames; the plain TypeScript entry needs no WASM setup.
 Accuracy takes priority: speed changes must preserve successful regression
 reads and must not introduce incorrect payloads.
 
-Version 0.3.15 returned the exact text on **180 of 184 reference
+This source revision returned the exact text on **181 of 184 reference
 photographs** in both TypeScript and WebAssembly. See
 [choosing a library](docs/CHOOSING.md) for the pinned versions, misses,
 performance trade-offs and commands to repeat the comparison.
@@ -764,7 +764,7 @@ no thresholds or effort levels to tune: the frame size, the scan rate and
   inversion, mirroring) and must read at least as many of those frames as
   an independent decoder does.
 - **Real photographs:** a set of 184 from open-source test collections,
-  fetched by hash and not committed, has a floor on how many are read (180
+  fetched by hash and not committed, has a floor on how many are read (181
   at present) and a rule that none may decode to the wrong text. A dedicated
   CI job downloads the set and requires the TypeScript and Kotlin tests to
   run; local runs skip it unless the photographs have been fetched.
@@ -823,8 +823,13 @@ on all 2,412 in that earlier qualification. Install the native crate with
 [API documentation](https://docs.rs/forgesworn-qr) for its input contracts.
 
 The npm package includes an optional WebAssembly backend, imported separately
-from the TypeScript entry. The bundled module is about 269 kB (262 KiB) before compression.
-Fetch and instantiate it once, then reuse it for frames:
+from the TypeScript entry. The bundled module is about 281 kB (274 KiB) before compression.
+Fetch and instantiate it once, then reuse it for frames. A live camera
+with occasional broadband interference can opt into
+`loadWasm(bytes, { skipInterference: true })` to skip apparent static.
+Tiny codes in interference can be missed. The default keeps the full
+search. The [M4 comparison](benchmarks/2026-12-13-m4/README.md) reports
+both modes.
 
 ```ts
 import { loadWasm, wasmUrl } from '@forgesworn/qr/wasm'

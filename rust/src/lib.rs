@@ -198,6 +198,20 @@ mod exports {
     /// `ptr` must address `len` readable bytes.
     #[no_mangle]
     pub unsafe extern "C" fn read_picture(ptr: *const u8, len: usize, width: u32, height: u32, channels: u32, row_stride: u32, inversion: u32) -> u32 {
+        read_frame(ptr, len, width, height, channels, row_stride, inversion, false)
+    }
+
+    /// Live preview with an optional early exit on broadband interference.
+    ///
+    /// # Safety
+    /// `ptr` must address `len` readable bytes, as in `read_picture`.
+    #[no_mangle]
+    pub unsafe extern "C" fn read_preview(ptr: *const u8, len: usize, width: u32, height: u32, channels: u32, row_stride: u32, inversion: u32) -> u32 {
+        read_frame(ptr, len, width, height, channels, row_stride, inversion, true)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    unsafe fn read_frame(ptr: *const u8, len: usize, width: u32, height: u32, channels: u32, row_stride: u32, inversion: u32, preview: bool) -> u32 {
         set_work([0; 8]);
         if channels != 1 && channels != 4 {
             return fail(2);
@@ -220,7 +234,8 @@ mod exports {
         }
         let pixels = std::slice::from_raw_parts(ptr, len);
         let mut work = Work::default();
-        let found = decode_picture(pixels, width as usize, height as usize, channels as usize, row_stride as usize, inversion, Some(&mut work));
+        let read = if preview { super::decode::decode_preview } else { decode_picture };
+        let found = read(pixels, width as usize, height as usize, channels as usize, row_stride as usize, inversion, Some(&mut work));
         set_work([work.steps, work.compared, work.scanned, work.maps, work.second, work.meshes, work.probed, work.reduced]);
         match found {
             Some(r) => handle(Read { payload: r.payload, mirrored: r.mirrored, inverted: r.inverted, location: Some(r.location) }),

@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import { browserRivals } from './browser-rivals.mjs';
 import { createServer } from 'node:http';
 import { readFile, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir, loadavg } from 'node:os';
@@ -11,7 +13,8 @@ const chromePath = process.env.CHROME ?? '/Applications/Google Chrome.app/Conten
 const requests = [];
 const loadBefore = loadavg();
 const wasmSha256 = createHash('sha256').update(await readFile(root + '/dist/qr.wasm')).digest('hex');
-const revision = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+const revision = existsSync('.git') ? execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim() : null;
+const rivals = process.argv[2] ? await browserRivals(process.argv[2]) : undefined;
 const profile = await mkdtemp(join(tmpdir(), 'qr-chrome-'));
 const symbols = JSON.parse(await readFile(root + '/vectors/conformance.json', 'utf8')).symbols.filter(s => /kanji|hanzi|ECI/.test(s.name));
 const symbolJson = JSON.stringify(symbols).replaceAll('<', '\\u003c');
@@ -44,6 +47,9 @@ try {
  const {timingFrames,summary}=await import('/scripts/comparison-fixtures.mjs');
  const detector=formats.includes('qr_code')?new BarcodeDetector({formats:['qr_code']}):undefined;
  const readers={typescript:f=>ts.decode(f),wasm:f=>wasm.decode(f),...(detector?{native:f=>detector.detect(new ImageData(f.data,f.width,f.height))}:{})};
+ const preview=await loadWasm(await (await fetch(wasmUrl)).arrayBuffer(),{skipInterference:true});
+ readers.preview=f=>preview.decode(f);
+ if(${!!rivals})Object.assign(readers,(await import('/rivals.js')).readers);
  const timings=[];
  for(const f of timingFrames(ts.encode)){
    const samples=Object.fromEntries(Object.keys(readers).map(n=>[n,[]]));
@@ -58,20 +64,23 @@ try {
    }
    timings.push({name:f.name,...Object.fromEntries(Object.entries(samples).map(([n,v])=>[n,summary(v)]))});
  }
- wasm.reset();wasm.dispose();
+ preview.dispose();wasm.reset();wasm.dispose();
  document.querySelector('#result').textContent='PASS '+JSON.stringify({userAgent:navigator.userAgent,worker:true,charsetCases:cases.length,wasmSession:true,native,formats,rounds:25,warmup:5,timings});
 }catch(e){document.querySelector('#result').textContent='FAIL '+e.stack}
 await fetch('/done',{method:'POST',body:document.querySelector('#result').textContent});
 </script>`;
 let finish;const completed=new Promise(resolve=>finish=resolve);let chrome;let timer;let closed;
-const server=createServer(async(req,res)=>{requests.push(req.url);try{if(req.url==='/done'){let body='';for await(const part of req)body+=part;res.end('ok');finish(body)}else if(req.url==='/'){res.setHeader('content-type','text/html; charset=utf-8');res.end(html)}else if((/^\/dist\/[\w.-]+$/.test(req.url)||req.url==='/scripts/comparison-fixtures.mjs')){res.setHeader('content-type',req.url.endsWith('.wasm')?'application/wasm':'text/javascript');res.end(await readFile(root+req.url))}else{res.statusCode=404;res.end()}}catch(e){res.statusCode=500;res.end(String(e))}});
+const server=createServer(async(req,res)=>{requests.push(req.url);try{
+ if(rivals && req.url==='/rivals.js'){res.setHeader('content-type','text/javascript');res.end(rivals.bundle);return}
+ if(rivals && req.url==='/zxing.wasm'){res.setHeader('content-type','application/wasm');res.end(rivals.binary);return}
+ if(req.url==='/done'){let body='';for await(const part of req)body+=part;res.end('ok');finish(body)}else if(req.url==='/'){res.setHeader('content-type','text/html; charset=utf-8');res.end(html)}else if((/^\/dist\/[\w.-]+$/.test(req.url)||req.url==='/scripts/comparison-fixtures.mjs')){res.setHeader('content-type',req.url.endsWith('.wasm')?'application/wasm':'text/javascript');res.end(await readFile(root+req.url))}else{res.statusCode=404;res.end()}}catch(e){res.statusCode=500;res.end(String(e))}});
 try{
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  chrome=spawn(chromePath,['--headless','--disable-gpu','--no-first-run','--no-default-browser-check','--user-data-dir='+profile,'http://127.0.0.1:'+server.address().port],{stdio:'ignore'});
  closed=new Promise(resolve=>chrome.once('close',resolve));
  const failed=new Promise((_,reject)=>{chrome.once('error',reject);chrome.once('exit',code=>reject(Error('Chrome exited before completion: '+code)))});
- const result=await Promise.race([completed,failed,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Browser timeout')),120000)})]);
- if(result.startsWith('PASS '))console.log(JSON.stringify({...JSON.parse(result.slice(5)),revision,wasmSha256,loadBefore,loadAfter:loadavg(),requests},null,2));else console.error(result);
+ const result=await Promise.race([completed,failed,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Browser timeout')),rivals?240000:120000)})]);
+ if(result.startsWith('PASS '))console.log(JSON.stringify({...JSON.parse(result.slice(5)),revision,wasmSha256,rivals:rivals?.identity,loadBefore,loadAfter:loadavg(),requests},null,2));else console.error(result);
  if(!result.startsWith('PASS '))throw Error('Browser smoke failed');
  // The worker completes before the benchmark imports the TypeScript entry.
  const firstIndex=requests.indexOf('/dist/index.js');

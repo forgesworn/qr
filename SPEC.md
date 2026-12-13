@@ -415,6 +415,48 @@ pipeline:
 24. Intermediate reduction: after earlier paths fail, retry at one third
     resolution when an earlier reduced search repeatedly saw all three
     finders of a ranked triple. See step 24 below.
+25. Shifted thresholds. On a small picture with a plausible full-size
+    candidate, retry once with the threshold grid shifted by half a block.
+
+### Optional live preview in Rust and WebAssembly
+
+`decode::decode_preview` and the instance returned by
+`loadWasm(bytes, { skipInterference: true })` can skip frames that look
+like broadband interference. The setting applies to that instance's
+picture reads, including its tracking sessions. It does not change grid
+decoding. The ordinary decoder has this filter switched off. A small
+symbol in random static can be missed by the filter.
+
+After converting the visible pixels to luminance, run the filter only
+when both dimensions are at least 128. If any of these tests asks for
+the ordinary search, stop filtering and process the image as usual.
+
+1. Use 8 by 8 tiles starting at (1, 1) and stepping by eight on each axis,
+   clamping the last origin to the dimension minus eight. Every tile must
+   contain pixels in all four equal luminance bands, or use the ordinary
+   search. Count the differences in most significant bit between each
+   pixel and its neighbours immediately above and to the left. Use the
+   ordinary search if any three by three group of tiles has fewer than
+   490 or more than 662 differences, out of 1,152 comparisons.
+2. Protect small finders in either polarity. At every position that fits
+   a seven-pixel square, test the high bits against a finder whose width
+   and height are independently seven or eight, with the outer two rings
+   one pixel thick and the centre filling the rest. Compare the common
+   prefix of each template first (seven pixels on row zero, six on row
+   one and five on each of rows two to four). Require at most six
+   differences here and at most seven over the first five complete rows.
+   Discard templates extending outside the picture.
+3. Use the ordinary search for any fit with at most five differences in
+   total. Count a weaker fit at a position once if it has at most seven
+   differences plus two for each dimension of length eight. Keep at most
+   16 positions. Use the ordinary search on overflow or when two such
+   positions are within 204 pixels of each other on both axes.
+
+Otherwise return no reading. The filter costs linear time and three
+tile rows of counts. It spends no finder or map allowance. The optional
+WASM export `read_preview` uses the same arguments and handle rules as
+`read_picture`. A loader asked to filter with an older binary lacking
+this export reports a range error.
 
 ### Reusable camera decoder
 
@@ -1578,6 +1620,24 @@ counters. The retry searches only the threefold reduction of the original
 luminance. Earlier results retain priority and the normal version,
 Reed–Solomon, zero-data and segment validation still applies.
 
+### 25. Shift the threshold grid by four pixels
+
+An ordinary full-size search at step 7 can retain a candidate for step 8
+when the two format copies agree. If it did, and steps 1 to 24 all failed,
+try the following once. Each dimension must be at least 40 pixels and the
+original picture must contain at most 262,144 pixels. Candidates found only
+on reduced, re-thresholded or enlarged images do not qualify.
+
+Add four pixels to each of the four edges of the original luminance image.
+Copy the closest source pixel, including at the corners. This puts the
+boundaries of the 8 by 8 threshold blocks halfway between their previous
+positions. Apply the ordinary threshold and full-size search to this image,
+with the caller's polarity setting and the strict two-copy format gate of
+step 9. Give it 30 maps and one ordinary second look across both polarities.
+Do not run any other recovery on this image. All other symbol checks still
+apply. Subtract four from both coordinates of every reported finder and
+alignment point. This returns locations in the input picture.
+
 ### Bounded work
 
 The search's work grows about in step with the picture's pixels, whatever
@@ -1706,6 +1766,9 @@ among them.
   the original pixels and runs one strict reduced search. Its separate
   allowance of 30 maps, one second look and 718,750 alignment probes is
   outside the legacy Work counters.
+- Step 25 can search one additional image of size
+  `(width + 8) × (height + 8)`. Its 30 maps, one second look and 718,750
+  alignment probes are separate from the legacy Work counters.
 
 When the global or current per-look map allowance is exhausted, that search
 stops before further finder, triple or location work. A successful final map
@@ -1964,7 +2027,21 @@ in bytes. It returns one result after finding the same checksum-valid symbol
 on two distinct scan lines. The decoder searches in both directions along
 horizontal, vertical and tilted lines. The wider search samples more rows and
 columns with edge sharpening and a threshold based on the line's histogram.
-Invalid buffer geometry and frames with no confirmed reading return `None`.
+When both dimensions are at least 59 pixels, the reader also tries the two
+45-degree diagonals through five offsets. A failed sharpened line with 30
+to `floor(length / 4)` runs can be retried with thresholds one eighth of
+the trimmed range either side of the midpoint, then without sharpening at
+one eighth below the upper level. A single sighting on such a line can
+trigger checks two pixels to either side. No two attempts on the same line
+count as independent sightings. Invalid buffer geometry and frames with no
+confirmed reading return `None`.
+
+A `retail::Scanner` reuses working buffers across frames. With unchanged
+dimensions it first resamples the two previously successful lines with
+their original settings and the current stride. Both must agree on the
+current frame. On failure the ordinary search runs on that frame from
+scratch. Invalid inputs, missed frames and `reset()` discard the hint.
+A reset also releases the working buffers.
 
 The reader implements EAN-13, EAN-8, UPC-A and UPC-E from [GS1 General
 Specifications, section 5.2](https://ref.gs1.org/standards/genspecs/).

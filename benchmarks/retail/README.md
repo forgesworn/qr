@@ -25,6 +25,33 @@ for set in generated photos; do
 done
 ```
 
+## Apple M4 Max results, 13 December 2026
+
+[Pack readings](results/m4-max-2026-12-13/photos/results.json) and
+[generated frames](results/m4-max-2026-12-13/generated/results.json)
+use Rust 1.99.0 and OpenJDK 21.0.11. The previous reader is the 0.3.17
+tree at `75c2343`. Run the same Rust command with `--tracked` after the
+frame directory to time resampling. It primes a fresh scanner with that
+frame and checks each repeat against a fresh ordinary scan. These are
+identical-frame measurements. Motion, changing products, row padding and
+loss of a line are tested separately in `rust/tests/retail.rs`.
+
+| Metric | Previous | Current | Tracked | ZXing | ZXing harder |
+|---|---:|---:|---:|---:|---:|
+| Generated exact reads (80) | 80 | 80 | 80 | 54 | 54 |
+| Controls rejected (20) | 20 | 20 | 20 | 20 | 20 |
+| Pack exact reads (31) | 20 | 24 | 24 | 7 | 15 |
+| Generated shared exact p95 (54), µs | 6.79 | 8.81 | 1.13 | 20.60 | 234.65 |
+| Pack shared exact p95 (6), µs | 166.33 | 168.56 | 3.64 | 95.03 | 1,198.31 |
+| Generated control p95 (20), µs | 442.95 | 474.37 | 508.92 | 72.71 | 3,483.14 |
+
+The four additional photographs are 01, 10, 19 and 27. All readers
+returned zero wrong products. The extra searches cost time on misses.
+Default ZXing rejected controls faster. The release-mode angle sweep
+passed all 1,110 combinations of five symbols, 37 angles from −90° to
+90°, two pitches and three phases. Run it from `rust/` with
+`cargo test --release --locked --test retail -- --include-ignored`.
+
 ## Apple M4 Max results, 6 December 2026
 
 | Metric | ForgeSworn | ZXing default | ZXing `TRY_HARDER` |

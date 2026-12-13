@@ -1,0 +1,97 @@
+{
+  "previous": {
+    "by_profile": {
+      "pack": {
+        "exact": 20,
+        "missed": 11,
+        "rejected": 0,
+        "wrong": 0
+      }
+    },
+    "exact": 20,
+    "missed": 11,
+    "negative": {},
+    "shared_exact": {
+      "frames": 6,
+      "median_us": 125.916,
+      "p95_us": 166.333
+    },
+    "wrong": 0
+  },
+  "standard": {
+    "by_profile": {
+      "pack": {
+        "exact": 24,
+        "missed": 7,
+        "rejected": 0,
+        "wrong": 0
+      }
+    },
+    "exact": 24,
+    "missed": 7,
+    "negative": {},
+    "shared_exact": {
+      "frames": 6,
+      "median_us": 125.5,
+      "p95_us": 168.562
+    },
+    "wrong": 0
+  },
+  "tracked": {
+    "by_profile": {
+      "pack": {
+        "exact": 24,
+        "missed": 7,
+        "rejected": 0,
+        "wrong": 0
+      }
+    },
+    "exact": 24,
+    "missed": 7,
+    "negative": {},
+    "shared_exact": {
+      "frames": 6,
+      "median_us": 2.812,
+      "p95_us": 3.635
+    },
+    "wrong": 0
+  },
+  "try-harder": {
+    "by_profile": {
+      "pack": {
+        "exact": 15,
+        "missed": 16,
+        "rejected": 0,
+        "wrong": 0
+      }
+    },
+    "exact": 15,
+    "missed": 16,
+    "negative": {},
+    "shared_exact": {
+      "frames": 6,
+      "median_us": 619.688,
+      "p95_us": 1198.312
+    },
+    "wrong": 0
+  },
+  "zxing": {
+    "by_profile": {
+      "pack": {
+        "exact": 7,
+        "missed": 24,
+        "rejected": 0,
+        "wrong": 0
+      }
+    },
+    "exact": 7,
+    "missed": 24,
+    "negative": {},
+    "shared_exact": {
+      "frames": 6,
+      "median_us": 73.729,
+      "p95_us": 95.031
+    },
+    "wrong": 0
+  }
+}

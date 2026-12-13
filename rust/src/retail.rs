@@ -247,13 +247,13 @@ fn row_reading(runs: &[usize], first_dark: bool) -> Option<Reading> {
     None
 }
 
-fn scan(line: &[u8], runs: &mut Vec<usize>, sharpen: bool) -> Option<Reading> {
+fn scan(line: &[u8], runs: &mut Vec<usize>, pass: Pass) -> Option<Reading> {
     let mut low = line.iter().copied().min()?;
     let mut high = line.iter().copied().max()?;
     if high - low < 24 {
         return None;
     }
-    if sharpen {
+    if pass != Pass::Quick {
         let mut histogram = [0usize; 32];
         for &pixel in line.iter().step_by(2) {
             histogram[usize::from(pixel / 8)] += 1;
@@ -271,7 +271,26 @@ fn scan(line: &[u8], runs: &mut Vec<usize>, sharpen: bool) -> Option<Reading> {
         low = stable(false)? as u8 * 8 + 4;
         high = stable(true)? as u8 * 8 + 4;
     }
-    let threshold = (i16::from(low) + i16::from(high)) / 2;
+    let low = i16::from(low);
+    let high = i16::from(high);
+    let mid = (low + high) / 2;
+    if pass != Pass::Adaptive {
+        return at_threshold(line, runs, mid, pass == Pass::Sharp);
+    }
+    // Glare and uneven shade can shift either side of the midpoint.
+    // Ask the unsharpened line too when dark bars spread into light gaps.
+    let eighth = (high - low) / 8;
+    at_threshold(line, runs, mid - eighth, true)
+        .or_else(|| at_threshold(line, runs, mid + eighth, true))
+        .or_else(|| at_threshold(line, runs, high - eighth, false))
+}
+
+fn at_threshold(
+    line: &[u8],
+    runs: &mut Vec<usize>,
+    threshold: i16,
+    sharpen: bool,
+) -> Option<Reading> {
     let first_dark = i16::from(line[0]) <= threshold;
     let mut dark = first_dark;
     let mut start = 0;
@@ -295,127 +314,318 @@ fn scan(line: &[u8], runs: &mut Vec<usize>, sharpen: bool) -> Option<Reading> {
     })
 }
 
-fn confirmed(seen: &mut Vec<Reading>, reading: Reading) -> bool {
-    if seen.contains(&reading) {
-        return true;
-    }
-    seen.push(reading);
-    false
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Pass {
+    Quick,
+    Sharp,
+    Adaptive,
 }
 
-/// Reads a GTIN from an 8-bit luminance frame.
-///
-/// `stride` is the distance in bytes between adjacent rows. The image may
-/// start at a crop within the original pixel buffer. A result needs two
-/// matching, checksum-valid scan lines. Formats and polygons of any other
-/// symbology are outside this decoder's scope.
-pub fn decode(pixels: &[u8], width: usize, height: usize, stride: usize) -> Option<Reading> {
-    if width < 2
-        || height < 2
-        || width.max(height) < 59
-        || stride < width
-        || stride.checked_mul(height - 1)?.checked_add(width)? > pixels.len()
-    {
-        return None;
-    }
-    let mut runs = Vec::new();
-    let mut seen = Vec::new();
-    let mut line = Vec::new();
-    for (vertical, slope) in [
-        (false, 0),
-        (true, 0),
-        (false, -1),
-        (false, 1),
-        (true, -1),
-        (true, 1),
-    ] {
-        let (length, cross) = if vertical {
-            (height, width)
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct Line {
+    vertical: bool,
+    slope: isize,
+    position: usize,
+}
+
+#[derive(Clone, Copy)]
+struct Scan {
+    line: Line,
+    pass: Pass,
+}
+
+struct Frame<'a> {
+    pixels: &'a [u8],
+    width: usize,
+    height: usize,
+    stride: usize,
+}
+
+impl Frame<'_> {
+    fn dimensions(&self, vertical: bool) -> (usize, usize) {
+        if vertical {
+            (self.height, self.width)
         } else {
-            (width, height)
-        };
-        if length < 59 {
-            continue;
+            (self.width, self.height)
         }
-        line.resize(length, 0);
-        let offsets: &[usize] = if slope == 0 {
-            &[25, 26, 24, 20, 30, 15, 35, 10, 40, 5, 45]
+    }
+
+    fn sample<'a>(&'a self, line: Line, buffer: &'a mut Vec<u8>) -> &'a [u8] {
+        let Line {
+            vertical,
+            slope,
+            position,
+        } = line;
+        let (length, cross) = self.dimensions(vertical);
+        if slope == 0 && !vertical {
+            let start = position * self.stride;
+            return &self.pixels[start..start + length];
+        }
+        buffer.clear();
+        if slope == 0 {
+            buffer.extend(
+                self.pixels[position..]
+                    .iter()
+                    .step_by(self.stride)
+                    .take(length),
+            );
         } else {
-            &[25, 26, 24, 20, 30]
-        };
-        for (index, offset) in offsets.iter().enumerate() {
-            let position = offset * (cross - 1) / 50;
-            if offsets[..index]
-                .iter()
-                .any(|entry| entry * (cross - 1) / 50 == position)
-            {
-                continue;
+            let centre = (length / 2) as isize;
+            for along in 0..length {
+                let across = position as isize + slope * (along as isize - centre) / 3;
+                if (0..cross as isize).contains(&across) {
+                    let across = across as usize;
+                    buffer.push(if vertical {
+                        self.pixels[along * self.stride + across]
+                    } else {
+                        self.pixels[across * self.stride + along]
+                    });
+                }
             }
-            let row = if slope != 0 {
-                let centre = (length / 2) as isize;
-                let mut used = 0;
-                for along in 0..length {
-                    let across = position as isize + slope * (along as isize - centre) / 3;
-                    if (0..cross as isize).contains(&across) {
-                        let across = across as usize;
-                        line[used] = if vertical {
-                            pixels[along * stride + across]
-                        } else {
-                            pixels[across * stride + along]
-                        };
-                        used += 1;
+        }
+        buffer
+    }
+}
+
+/// A retail camera session. It reuses scan storage and checks the last two
+/// successful lines against fresh pixels before falling back to the full search.
+#[derive(Default)]
+pub struct Scanner {
+    buffer: Vec<u8>,
+    runs: Vec<usize>,
+    seen: Vec<(Reading, Scan)>,
+    retries: Vec<Line>,
+    tracked: Option<(usize, usize, [Scan; 2])>,
+}
+
+const OFFSETS: [usize; 11] = [25, 26, 24, 20, 30, 15, 35, 10, 40, 5, 45];
+
+impl Scanner {
+    /// Forget the previous lines and release all scratch storage.
+    pub fn reset(&mut self) {
+        *self = Self::default();
+    }
+
+    fn read(&mut self, frame: &Frame<'_>, plan: Scan) -> Option<Reading> {
+        let row = frame.sample(plan.line, &mut self.buffer);
+        self.runs.clear();
+        let reading = scan(row, &mut self.runs, plan.pass);
+        if plan.pass == Pass::Sharp
+            && reading.is_none()
+            && self.runs.len() >= 30
+            && self.runs.len() <= row.len() / 4
+        {
+            self.retries.push(plan.line);
+        }
+        let reading = reading?;
+        if let Some(&(_, previous)) = self.seen.iter().find(|(r, _)| *r == reading) {
+            // Retrying a line at another threshold is never a second sighting.
+            if previous.line != plan.line {
+                self.tracked = Some((frame.width, frame.height, [previous, plan]));
+                return Some(reading);
+            }
+        } else {
+            self.seen.push((reading, plan));
+        }
+        None
+    }
+
+    /// Read a fresh strided greyscale frame. Only line positions and scan
+    /// settings carry over. The stride can change between frames.
+    pub fn decode(
+        &mut self,
+        pixels: &[u8],
+        width: usize,
+        height: usize,
+        stride: usize,
+    ) -> Option<Reading> {
+        let tracked = self.tracked.take();
+        self.seen.clear();
+        self.retries.clear();
+        if width < 2
+            || height < 2
+            || width.max(height) < 59
+            || stride < width
+            || stride.checked_mul(height - 1)?.checked_add(width)? > pixels.len()
+        {
+            return None;
+        }
+        let frame = Frame {
+            pixels,
+            width,
+            height,
+            stride,
+        };
+        if let Some((w, h, plans)) = tracked {
+            if (w, h) == (width, height) {
+                for plan in plans {
+                    if let Some(result) = self.read(&frame, plan) {
+                        self.seen.clear();
+                        self.retries.clear();
+                        return Some(result);
                     }
                 }
-                &line[..used]
-            } else if vertical {
-                for (pixel, row) in line
-                    .iter_mut()
-                    .zip(pixels[position..].iter().step_by(stride))
-                {
-                    *pixel = *row;
-                }
-                &line
-            } else {
-                &pixels[position * stride..position * stride + width]
-            };
-            if let Some(reading) = scan(row, &mut runs, false) {
-                if confirmed(&mut seen, reading) {
-                    return Some(reading);
-                }
+                self.seen.clear();
+                self.retries.clear();
             }
         }
-    }
-    for (vertical, length, cross) in [(false, width, height), (true, height, width)] {
-        if length < 59 {
-            continue;
+        // An exact constant plane cannot contain bars. Test whole rows, never
+        // padding. On a normal camera image the first few bytes usually differ.
+        if pixels[0] == pixels[width - 1]
+            && pixels[0] == pixels[width / 2]
+            && (1..=7).all(|i| pixels[(height / 2) * stride + i * (width - 1) / 8] == pixels[0])
+            && (1..=7).all(|i| pixels[(i * (height - 1) / 8) * stride + width / 2] == pixels[0])
+        {
+            let block = [pixels[0]; 32];
+            let uniform = |row: &[u8]| {
+                let mut blocks = row.chunks_exact(32);
+                blocks.all(|chunk| chunk == block)
+                    && blocks.remainder().iter().all(|&p| p == block[0])
+            };
+            if stride == width {
+                if uniform(&pixels[..width * height]) {
+                    return None;
+                }
+            } else if (0..height).all(|y| uniform(&pixels[y * stride..y * stride + width])) {
+                return None;
+            }
         }
-        line.resize(length, 0);
-        let step = (cross / 80).max(1);
-        for position in (step / 2..cross).step_by(step) {
-            // Do not treat a row from the quick pass as new evidence.
-            if [25, 26, 24, 20, 30, 15, 35, 10, 40, 5, 45]
-                .iter()
-                .any(|offset| offset * (cross - 1) / 50 == position)
-            {
+        let result = self.search(&frame);
+        self.seen.clear();
+        self.retries.clear();
+        result
+    }
+
+    fn search(&mut self, frame: &Frame<'_>) -> Option<Reading> {
+        for (vertical, slope) in [
+            (false, 0),
+            (true, 0),
+            (false, -1),
+            (false, 1),
+            (true, -1),
+            (true, 1),
+        ] {
+            let (length, cross) = frame.dimensions(vertical);
+            if length < 59 {
                 continue;
             }
-            let row = if vertical {
-                for (pixel, row) in line
-                    .iter_mut()
-                    .zip(pixels[position..].iter().step_by(stride))
-                {
-                    *pixel = *row;
-                }
-                &line
+            let offsets = if slope == 0 {
+                &OFFSETS[..]
             } else {
-                &pixels[position * stride..position * stride + width]
+                &OFFSETS[..5]
             };
-            if let Some(reading) = scan(row, &mut runs, true) {
-                if confirmed(&mut seen, reading) {
+            for (index, offset) in offsets.iter().enumerate() {
+                let position = offset * (cross - 1) / 50;
+                if offsets[..index]
+                    .iter()
+                    .any(|entry| entry * (cross - 1) / 50 == position)
+                {
+                    continue;
+                }
+                let line = Line {
+                    vertical,
+                    slope,
+                    position,
+                };
+                if let Some(reading) = self.read(
+                    frame,
+                    Scan {
+                        line,
+                        pass: Pass::Quick,
+                    },
+                ) {
                     return Some(reading);
                 }
             }
         }
+        for vertical in [false, true] {
+            let (length, cross) = frame.dimensions(vertical);
+            if length < 59 {
+                continue;
+            }
+            let step = (cross / 80).max(1);
+            for position in (step / 2..cross).step_by(step) {
+                if OFFSETS
+                    .iter()
+                    .any(|offset| offset * (cross - 1) / 50 == position)
+                {
+                    continue;
+                }
+                let line = Line {
+                    vertical,
+                    slope: 0,
+                    position,
+                };
+                if let Some(reading) = self.read(
+                    frame,
+                    Scan {
+                        line,
+                        pass: Pass::Sharp,
+                    },
+                ) {
+                    return Some(reading);
+                }
+            }
+        }
+        // A long barcode near 45 degrees can extend past both shallow scans.
+        if frame.width.min(frame.height) >= 59 {
+            for slope in [-3, 3] {
+                for offset in &OFFSETS[..5] {
+                    let line = Line {
+                        vertical: false,
+                        slope,
+                        position: offset * (frame.height - 1) / 50,
+                    };
+                    if let Some(reading) = self.read(
+                        frame,
+                        Scan {
+                            line,
+                            pass: Pass::Quick,
+                        },
+                    ) {
+                        return Some(reading);
+                    }
+                }
+            }
+        }
+        for i in 0..self.retries.len() {
+            let line = self.retries[i];
+            if let Some(reading) = self.read(
+                frame,
+                Scan {
+                    line,
+                    pass: Pass::Adaptive,
+                },
+            ) {
+                return Some(reading);
+            }
+            // A narrow label may fall between widely spaced probes.
+            if self.seen.iter().any(|(_, plan)| plan.line == line) {
+                let (_, cross) = frame.dimensions(line.vertical);
+                for position in [line.position.saturating_sub(2), line.position + 2] {
+                    if position >= cross || position == line.position {
+                        continue;
+                    }
+                    let nearby = Line { position, ..line };
+                    if let Some(reading) = self.read(
+                        frame,
+                        Scan {
+                            line: nearby,
+                            pass: Pass::Adaptive,
+                        },
+                    ) {
+                        return Some(reading);
+                    }
+                }
+            }
+        }
+        None
     }
-    None
+}
+
+/// Read a GTIN from an 8-bit luminance frame with a byte stride. The image
+/// can start at a crop within a larger buffer. Two distinct lines must agree.
+/// For consecutive frames use [Scanner] to reuse storage.
+pub fn decode(pixels: &[u8], width: usize, height: usize, stride: usize) -> Option<Reading> {
+    Scanner::default().decode(pixels, width, height, stride)
 }

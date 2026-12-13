@@ -33,7 +33,7 @@ const REQUIRED = [
   'encode_text', 'encode_bytes', 'encode_error', 'qr_size', 'qr_version', 'qr_mask', 'qr_mode',
   'qr_level', 'qr_segments', 'qr_segment_mode', 'qr_segment_count', 'qr_modules', 'qr_free',
 ] as const
-type Native = { memory: WebAssembly.Memory } & Record<typeof REQUIRED[number], (...args: number[]) => number>
+type Native = { memory: WebAssembly.Memory; read_preview?: (...args: number[]) => number } & Record<typeof REQUIRED[number], (...args: number[]) => number>
 const LEVELS: readonly ErrorCorrection[] = ['L', 'M', 'Q', 'H']
 const MODES: readonly Mode[] = ['numeric', 'alphanumeric', 'byte']
 const INVERSIONS = { both: 0, normal: 1, inverted: 2 }
@@ -44,7 +44,11 @@ const kind = (value: unknown) => Object.prototype.toString.call(value).slice(8, 
  * network or filesystem access. Instances and their reusable input buffers are
  * independent; returned bytes/modules are copies that survive reset/disposal.
  */
-export async function loadWasm(bytes: Uint8Array | ArrayBuffer): Promise<WasmQr> {
+export async function loadWasm(bytes: Uint8Array | ArrayBuffer, options: {
+  /** Skip apparent broadband interference in live preview. This can miss tiny codes in static. */
+  readonly skipInterference?: boolean
+} = {}): Promise<WasmQr> {
+  const preview = options.skipInterference === true
   if (kind(bytes) !== 'Uint8Array' && kind(bytes) !== 'ArrayBuffer') throw new TypeError('loadWasm needs module bytes')
   const binary = new Uint8Array(bytes)
   let memory: WebAssembly.Memory | undefined
@@ -58,6 +62,7 @@ export async function loadWasm(bytes: Uint8Array | ArrayBuffer): Promise<WasmQr>
   memory = instance.exports.memory
   let native: Native | undefined = instance.exports as Native
   if (native.qr_abi_version() !== 2) throw new RangeError('Unsupported QR WebAssembly ABI version')
+  if (preview && typeof native.read_preview !== 'function') throw new RangeError('This module lacks interference filtering')
   let pointer = 0
   let capacity = 0
   let generation = 0
@@ -163,7 +168,8 @@ export async function loadWasm(bytes: Uint8Array | ArrayBuffer): Promise<WasmQr>
         const start = y * stride * channels
         input.set(image.data.subarray(start, start + rowBytes), y * rowBytes)
       }
-      const h = x.read_picture(pointer, length, width, height, channels, width, INVERSIONS[inversion])
+      const read = preview ? x.read_preview! : x.read_picture
+      const h = read(pointer, length, width, height, channels, width, INVERSIONS[inversion])
       if (h === 0) return unread(x)
       try {
         const point = (i: number) => ({ x: x.read_point_x(h, i), y: x.read_point_y(h, i) })

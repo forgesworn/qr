@@ -54,7 +54,7 @@ help with repeated frames; the plain TypeScript entry needs no WASM setup.
 Accuracy takes priority: speed changes must preserve successful regression
 reads and must not introduce incorrect payloads.
 
-Version 0.3.15 returned the exact text on **180 of 184 reference
+This source revision returned the exact text on **181 of 184 reference
 photographs** in both TypeScript and WebAssembly. See
 [choosing a library](https://github.com/forgesworn/qr/blob/main/docs/CHOOSING.md) for the pinned versions, misses,
 performance trade-offs and commands to repeat the comparison.
@@ -771,7 +771,7 @@ no thresholds or effort levels to tune: the frame size, the scan rate and
   inversion, mirroring) and must read at least as many of those frames as
   an independent decoder does.
 - **Real photographs:** a set of 184 from open-source test collections,
-  fetched by hash and not committed, has a floor on how many are read (180
+  fetched by hash and not committed, has a floor on how many are read (181
   at present) and a rule that none may decode to the wrong text. A dedicated
   CI job downloads the set and requires the TypeScript and Kotlin tests to
   run; local runs skip it unless the photographs have been fetched.
@@ -830,8 +830,13 @@ on all 2,412 in that earlier qualification. Install the native crate with
 [API documentation](https://docs.rs/forgesworn-qr) for its input contracts.
 
 The npm package includes an optional WebAssembly backend, imported separately
-from the TypeScript entry. The bundled module is about 269 kB (262 KiB) before compression.
-Fetch and instantiate it once, then reuse it for frames:
+from the TypeScript entry. The bundled module is about 281 kB (274 KiB) before compression.
+Fetch and instantiate it once, then reuse it for frames. A live camera
+with occasional broadband interference can opt into
+`loadWasm(bytes, { skipInterference: true })` to skip apparent static.
+Tiny codes in interference can be missed. The default keeps the full
+search. The [M4 comparison](https://github.com/forgesworn/qr/blob/main/benchmarks/2026-12-13-m4/README.md) reports
+both modes.
 
 ```ts
 import { loadWasm, wasmUrl } from '@forgesworn/qr/wasm'
@@ -1166,6 +1171,27 @@ camera permissions determine its wider privacy behaviour.
 ## Measured accuracy
 
 ### Photograph comparison
+
+#### Current source on Apple M4 Max
+
+These results use the same 184 labelled photographs, 192 distorted QR
+images from an independent generator and 64 pictures without codes.
+The development sets help tune the readers. Different collections and
+camera pipelines can change the ranking.
+
+| Reader | Exact photos | Wrong photo text | Exact synthetic | False positives |
+|---|---:|---:|---:|---:|
+| ForgeSworn TypeScript and WASM, each | 181 | 0 | 177 | 0 |
+| ZXing-WASM 3.1.9 | 171 | 1 | 167 | 0 |
+| jsQR 1.4.0 | 155 | 11 | 135 | 0 |
+| Paul Miller’s qr 0.7.2 | 144 | 8 | 142 | 0 |
+| Paul Miller’s qr with unlimited effort and time | 145 | 8 | 147 | 0 |
+
+Paul Miller’s reader is smaller than the full TypeScript decoder.
+For timings, separate encoder comparisons, optional WASM downloads and
+missed cases see the [M4 report](https://github.com/forgesworn/qr/blob/main/benchmarks/2026-12-13-m4/README.md).
+
+#### Version 0.3.15
 
 ForgeSworn QR 0.3.15 and ZXing-WASM 3.1.7 read the same 184 greyscale
 reference photographs. The comparison checks the exact labelled text.
@@ -1566,14 +1592,31 @@ pixels are blended onto white. The returned `Reading` includes payload,
 orientation, polarity and finder locations. There is no camera integration,
 PNG/JPEG loader or canvas renderer in the crate.
 
+For a camera that sometimes produces broadband interference,
+`decode::decode_preview` can skip apparent static. Very small symbols in
+static can be missed. Keep `decode::decode` for still pictures and any
+frame that needs the full search.
+
 Use `retail::decode` to read EAN-13, EAN-8, UPC-A and UPC-E from 8-bit
 greyscale pixels. Its row stride is in bytes. `Reading::gtin14` returns the
 canonical 14-digit catalogue key, expanding UPC-E before padding.
 
+For successive frames, reuse a `retail::Scanner::default()` and call
+`scanner.decode(pixels, width, height, stride)`. It checks two earlier
+scan lines against the new pixels and searches the entire frame again on
+failure. Both lines must agree on a checksum-valid reading in this frame.
+Call `scanner.reset()` to forget the lines and release its scratch space.
+
+Automatic mask selection caches only version-specific patterns and
+Reed–Solomon generator multiples. These tables are initialised on demand.
+Using all 40 versions costs 1,537,920 bytes of packed patterns, plus 8 KiB
+per check degree and allocation overhead. The first use of a version pays
+for building its tables. Forced masks bypass the pattern cache.
+
 ## API and input contracts
 
 The supported application entry points are `encode::encode`,
-`decode::decode`, `symbol::decode_modules`, `retail::decode`, `render::to_svg` and
+`decode::decode`, `decode::decode_preview`, `symbol::decode_modules`, `retail::decode`, `retail::Scanner`, `render::to_svg` and
 `render::to_terminal`, together with their option and result types.
 Version 0.3 is a pre-1.0 release: breaking API changes require a new minor
 version. The publicly accessible pipeline stages (`front`, `binarise`,
@@ -2052,6 +2095,48 @@ pipeline:
 24. Intermediate reduction: after earlier paths fail, retry at one third
     resolution when an earlier reduced search repeatedly saw all three
     finders of a ranked triple. See step 24 below.
+25. Shifted thresholds. On a small picture with a plausible full-size
+    candidate, retry once with the threshold grid shifted by half a block.
+
+### Optional live preview in Rust and WebAssembly
+
+`decode::decode_preview` and the instance returned by
+`loadWasm(bytes, { skipInterference: true })` can skip frames that look
+like broadband interference. The setting applies to that instance's
+picture reads, including its tracking sessions. It does not change grid
+decoding. The ordinary decoder has this filter switched off. A small
+symbol in random static can be missed by the filter.
+
+After converting the visible pixels to luminance, run the filter only
+when both dimensions are at least 128. If any of these tests asks for
+the ordinary search, stop filtering and process the image as usual.
+
+1. Use 8 by 8 tiles starting at (1, 1) and stepping by eight on each axis,
+   clamping the last origin to the dimension minus eight. Every tile must
+   contain pixels in all four equal luminance bands, or use the ordinary
+   search. Count the differences in most significant bit between each
+   pixel and its neighbours immediately above and to the left. Use the
+   ordinary search if any three by three group of tiles has fewer than
+   490 or more than 662 differences, out of 1,152 comparisons.
+2. Protect small finders in either polarity. At every position that fits
+   a seven-pixel square, test the high bits against a finder whose width
+   and height are independently seven or eight, with the outer two rings
+   one pixel thick and the centre filling the rest. Compare the common
+   prefix of each template first (seven pixels on row zero, six on row
+   one and five on each of rows two to four). Require at most six
+   differences here and at most seven over the first five complete rows.
+   Discard templates extending outside the picture.
+3. Use the ordinary search for any fit with at most five differences in
+   total. Count a weaker fit at a position once if it has at most seven
+   differences plus two for each dimension of length eight. Keep at most
+   16 positions. Use the ordinary search on overflow or when two such
+   positions are within 204 pixels of each other on both axes.
+
+Otherwise return no reading. The filter costs linear time and three
+tile rows of counts. It spends no finder or map allowance. The optional
+WASM export `read_preview` uses the same arguments and handle rules as
+`read_picture`. A loader asked to filter with an older binary lacking
+this export reports a range error.
 
 ### Reusable camera decoder
 
@@ -3215,6 +3300,24 @@ counters. The retry searches only the threefold reduction of the original
 luminance. Earlier results retain priority and the normal version,
 Reed–Solomon, zero-data and segment validation still applies.
 
+### 25. Shift the threshold grid by four pixels
+
+An ordinary full-size search at step 7 can retain a candidate for step 8
+when the two format copies agree. If it did, and steps 1 to 24 all failed,
+try the following once. Each dimension must be at least 40 pixels and the
+original picture must contain at most 262,144 pixels. Candidates found only
+on reduced, re-thresholded or enlarged images do not qualify.
+
+Add four pixels to each of the four edges of the original luminance image.
+Copy the closest source pixel, including at the corners. This puts the
+boundaries of the 8 by 8 threshold blocks halfway between their previous
+positions. Apply the ordinary threshold and full-size search to this image,
+with the caller's polarity setting and the strict two-copy format gate of
+step 9. Give it 30 maps and one ordinary second look across both polarities.
+Do not run any other recovery on this image. All other symbol checks still
+apply. Subtract four from both coordinates of every reported finder and
+alignment point. This returns locations in the input picture.
+
 ### Bounded work
 
 The search's work grows about in step with the picture's pixels, whatever
@@ -3343,6 +3446,9 @@ among them.
   the original pixels and runs one strict reduced search. Its separate
   allowance of 30 maps, one second look and 718,750 alignment probes is
   outside the legacy Work counters.
+- Step 25 can search one additional image of size
+  `(width + 8) × (height + 8)`. Its 30 maps, one second look and 718,750
+  alignment probes are separate from the legacy Work counters.
 
 When the global or current per-look map allowance is exhausted, that search
 stops before further finder, triple or location work. A successful final map
@@ -3601,7 +3707,21 @@ in bytes. It returns one result after finding the same checksum-valid symbol
 on two distinct scan lines. The decoder searches in both directions along
 horizontal, vertical and tilted lines. The wider search samples more rows and
 columns with edge sharpening and a threshold based on the line's histogram.
-Invalid buffer geometry and frames with no confirmed reading return `None`.
+When both dimensions are at least 59 pixels, the reader also tries the two
+45-degree diagonals through five offsets. A failed sharpened line with 30
+to `floor(length / 4)` runs can be retried with thresholds one eighth of
+the trimmed range either side of the midpoint, then without sharpening at
+one eighth below the upper level. A single sighting on such a line can
+trigger checks two pixels to either side. No two attempts on the same line
+count as independent sightings. Invalid buffer geometry and frames with no
+confirmed reading return `None`.
+
+A `retail::Scanner` reuses working buffers across frames. With unchanged
+dimensions it first resamples the two previously successful lines with
+their original settings and the current stride. Both must agree on the
+current frame. On failure the ordinary search runs on that frame from
+scratch. Invalid inputs, missed frames and `reset()` discard the hint.
+A reset also releases the working buffers.
 
 The reader implements EAN-13, EAN-8, UPC-A and UPC-E from [GS1 General
 Specifications, section 5.2](https://ref.gs1.org/standards/genspecs/).

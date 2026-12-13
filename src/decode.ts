@@ -109,9 +109,34 @@ export function decodeCounted(image: ImageLike, options: DecodeOptions = {}, wor
   if (lowResolution) return lowResolution
   const contrast = recoverContrastThresholds(luminance, budget, inversion)
   if (contrast) return contrast
-  if (!budget.intermediateReduction || Math.min(width, height) < MIN_REDUCED * INTERMEDIATE_REDUCTION) return undefined
+  if (budget.intermediateReduction && Math.min(width, height) >= MIN_REDUCED * INTERMEDIATE_REDUCTION) {
+    const retry: Budget = { maps: REDUCED_MAPS, second: 1, here: REDUCED_MAPS, invertedFallback: false, uniform: false, hints: [], curvature: [], meshGrids: [] }
+    const intermediate = look(shrink(luminance, INTERMEDIATE_REDUCTION), inversion, INTERMEDIATE_REDUCTION, retry)
+    if (intermediate) return intermediate
+  }
+  if (!budget.shiftGrid || width * height > 512 * 512 || Math.min(width, height) < 40) return undefined
+  return recoverShiftedGrid(luminance, inversion)
+}
+
+/** Move the 8-pixel threshold grid by half a block. Replicate the nearest
+ * edge pixels so that padding introduces no new light/dark transitions. */
+function recoverShiftedGrid(image: Luminance, inversion: 'both' | 'normal' | 'inverted'): DecodeResult | undefined {
+  const width = image.width + 8, height = image.height + 8
+  const data = new Uint8Array(width * height)
+  for (let y = 0; y < height; y++) {
+    const start = Math.min(image.height - 1, Math.max(0, y - 4)) * image.width
+    const row = y * width
+    data.fill(image.data[start]!, row, row + 4)
+    data.set(image.data.subarray(start, start + image.width), row + 4)
+    data.fill(image.data[start + image.width - 1]!, row + width - 4, row + width)
+  }
   const retry: Budget = { maps: REDUCED_MAPS, second: 1, here: REDUCED_MAPS, invertedFallback: false, uniform: false, hints: [], curvature: [], meshGrids: [] }
-  return look(shrink(luminance, INTERMEDIATE_REDUCTION), inversion, INTERMEDIATE_REDUCTION, retry)
+  const found = look({ width, height, data }, inversion, 1, retry, undefined, true)
+  if (!found) return undefined
+  const move = (p: Point) => ({ x: p.x - 4, y: p.y - 4 })
+  const { topLeft, topRight, bottomLeft, alignment } = found.location
+  return { ...found, location: { topLeft: move(topLeft), topRight: move(topRight),
+    bottomLeft: move(bottomLeft), alignment: alignment && move(alignment) } }
 }
 
 /** Maps sampled a frame, at most, at every size together: four passes, six triples, five sizes, six maps a size. */
@@ -149,6 +174,7 @@ interface Budget {
   overflow?: { ranked: [Finder, Finder, Finder][]; inverted: boolean }[]
   lowResolution?: boolean
   intermediateReduction?: boolean
+  shiftGrid?: boolean
   /** The original picture's full-size block levels, from its first ordinary search. */
   blocks?: BlockLevels
 }
@@ -229,6 +255,7 @@ function look(luminance: Luminance, inversion: 'both' | 'normal' | 'inverted', f
     if (found) return found
   }
   // Nothing read: look again at the few maps whose format copies agreed.
+  if (f === 1 && !strict && candidates.length > 0) budget.shiftGrid = true
   if (candidates.length === 0 || budget.second === 0) return undefined
   for (const candidate of candidates) {
     if (budget.second === 0) break

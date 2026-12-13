@@ -23,7 +23,7 @@
   }
  ],
  "ratchet": {
-  "typescript": 180
+  "typescript": 181
  },
  "photos": [
   {
@@ -1440,7 +1440,7 @@
    "textFile": "qrcode-4/13.txt",
    "textSha256": "43e228656bd818b3b849e14e885e4c98f3c510171039359c04d3fc58e44fdc96",
    "pixelsSha256": "1402dc698432dedbee8b73da7efc59488db95b6631f1443b97ecfce7c3505e28",
-   "typescript": false,
+   "typescript": true,
    "jsqr": false
   },
   {

@@ -1,6 +1,7 @@
 //! The whole decoder: the ordinary search in each polarity (SPEC.md steps 3 to
 //! 7), the second look (step 8) and the reduced-size pass (step 9).
 
+mod interference;
 use std::rc::Rc;
 
 use crate::binarise::{binarise, contrast_thresholds, enlarge, invert, invert_luminance, level_blocks, shrink, thresholds, thresholds_from, to_luminance, BitImage, BlockLevels, Luminance, Reductions, Thresholds};
@@ -113,6 +114,7 @@ struct Budget {
     uniform: bool,
     low_resolution: bool,
     intermediate_reduction: bool,
+    shift_grid: bool,
     /// The original picture's full-size block levels, from its first ordinary search.
     blocks: Option<BlockLevels>,
 }
@@ -122,7 +124,19 @@ struct Budget {
 /// TypeScript `decode` throws: `channels` neither 1 nor 4, `width` or `height`
 /// 0, `row_stride` under `width`, or `data` too short. `work` is added to, as
 /// the TypeScript's `decodeCounted` does.
-pub fn decode(data: &[u8], width: usize, height: usize, channels: usize, row_stride: usize, inversion: Inversion, mut work: Option<&mut Work>) -> Option<Reading> {
+pub fn decode(data: &[u8], width: usize, height: usize, channels: usize, row_stride: usize, inversion: Inversion, work: Option<&mut Work>) -> Option<Reading> {
+    decode_frame(data, width, height, channels, row_stride, inversion, work, false)
+}
+
+/// As [decode], with an early no-read for apparent broadband interference.
+/// Intended for live previews. Very small symbols buried in static can be
+/// missed, so use [decode] when every frame matters.
+pub fn decode_preview(data: &[u8], width: usize, height: usize, channels: usize, row_stride: usize, inversion: Inversion, work: Option<&mut Work>) -> Option<Reading> {
+    decode_frame(data, width, height, channels, row_stride, inversion, work, true)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn decode_frame(data: &[u8], width: usize, height: usize, channels: usize, row_stride: usize, inversion: Inversion, mut work: Option<&mut Work>, preview: bool) -> Option<Reading> {
     if (channels != 1 && channels != 4) || width == 0 || height == 0 || row_stride < width {
         return None;
     }
@@ -131,6 +145,7 @@ pub fn decode(data: &[u8], width: usize, height: usize, channels: usize, row_str
         return None;
     }
     let luminance = to_luminance(data, width, height, channels, row_stride);
+    if preview && interference::interference(&luminance) { return None; }
     let mut budget = Budget { maps: MAX_MAPS, second: SECOND_LOOKS as u32, here: MAX_MAPS, ..Budget::default() };
     let mut hints = Vec::new();
     let mut overflow = Vec::new();
@@ -195,9 +210,35 @@ pub fn decode(data: &[u8], width: usize, height: usize, channels: usize, row_str
     if let Some(found) = recover_quadratic_mesh(&luminance, inverse_luminance.as_ref(), &budget) { return Some(found); }
     if let Some(found) = recover_low_resolution(&luminance, inverse_luminance.as_ref(), &budget, inversion) { return Some(found); }
     if let Some(found) = recover_contrast_thresholds(&luminance, &budget, inversion) { return Some(found); }
-    if !budget.intermediate_reduction || width.min(height) < MIN_REDUCED * INTERMEDIATE_REDUCTION { return None; }
+    if budget.intermediate_reduction && width.min(height) >= MIN_REDUCED * INTERMEDIATE_REDUCTION {
+        let mut retry = Budget { maps: REDUCED_MAPS, second: 1, here: REDUCED_MAPS, ..Budget::default() };
+        if let Some(found) = look(&shrink(&luminance, INTERMEDIATE_REDUCTION), inversion, INTERMEDIATE_REDUCTION, &mut retry, None, false) {
+            return Some(found);
+        }
+    }
+    if !budget.shift_grid || width * height > 512 * 512 || width.min(height) < 40 { return None; }
+    recover_shifted_grid(&luminance, inversion)
+}
+
+/// Shift the threshold grid by half a block without adding contrast at the edges.
+fn recover_shifted_grid(image: &Luminance, inversion: Inversion) -> Option<Reading> {
+    let width = image.width + 8;
+    let height = image.height + 8;
+    let mut data = vec![0; width * height];
+    for (y, row) in data.chunks_exact_mut(width).enumerate() {
+        let start = y.saturating_sub(4).min(image.height - 1) * image.width;
+        let source = &image.data[start..start + image.width];
+        row[..4].fill(source[0]);
+        row[4..width - 4].copy_from_slice(source);
+        row[width - 4..].fill(source[image.width - 1]);
+    }
     let mut retry = Budget { maps: REDUCED_MAPS, second: 1, here: REDUCED_MAPS, ..Budget::default() };
-    look(&shrink(&luminance, INTERMEDIATE_REDUCTION), inversion, INTERMEDIATE_REDUCTION, &mut retry, None, false)
+    let mut found = look(&Luminance { data, width, height }, inversion, 1, &mut retry, None, true)?;
+    let shift = |p: Point| Point { x: p.x - 4.0, y: p.y - 4.0 };
+    let old = found.location;
+    found.location = Place { top_left: shift(old.top_left), top_right: shift(old.top_right),
+        bottom_left: shift(old.bottom_left), alignment: old.alignment.map(shift) };
+    Some(found)
 }
 
 /// The ordinary search in each polarity, then the second look, on a picture
@@ -245,6 +286,7 @@ fn look_levels(luminance: &Luminance, levels: &Thresholds, inversion: Inversion,
         }
     }
     // Nothing read: look again at the few maps whose format copies agreed.
+    if f == 1 && !strict && !candidates.is_empty() { budget.shift_grid = true; }
     if candidates.is_empty() || budget.second == 0 {
         return None;
     }

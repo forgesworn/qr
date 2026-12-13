@@ -5,6 +5,8 @@ use std::{env, fs, hint::black_box, path::PathBuf, time::Instant};
 
 fn main() {
     let root = PathBuf::from(env::args().nth(1).expect("frame directory"));
+    let tracked = env::args().nth(2).as_deref() == Some("--tracked");
+    let mut scanner = retail::Scanner::default();
     let inputs = fs::read_to_string(root.join("frames.tsv")).expect("frame manifest");
     let mut frames = Vec::new();
     for line in inputs.lines() {
@@ -22,15 +24,24 @@ fn main() {
     }
     for (name, width, height, pixels) in frames {
         let mut runtimes = [0; 31];
-        let mut last = None;
+        let expected = retail::decode(&pixels, width, height, width);
+        if tracked {
+            scanner.reset();
+            assert_eq!(scanner.decode(&pixels, width, height, width), expected);
+        }
         for elapsed in &mut runtimes {
             let start = Instant::now();
-            last = black_box(retail::decode(black_box(&pixels), width, height, width));
+            let last = if tracked {
+                scanner.decode(black_box(&pixels), width, height, width)
+            } else {
+                retail::decode(black_box(&pixels), width, height, width)
+            };
             *elapsed = start.elapsed().as_nanos();
+            assert_eq!(black_box(last), expected, "{name}");
         }
         runtimes.sort_unstable();
         let result =
-            last.map(|reading| String::from_utf8(reading.gtin14().to_vec()).expect("ASCII"));
+            expected.map(|reading| String::from_utf8(reading.gtin14().to_vec()).expect("ASCII"));
         println!(
             "{name}\t{}\t{:.3}",
             result.as_deref().unwrap_or("-"),

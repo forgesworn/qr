@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+- Retry a small, plausible QR symbol on a shifted threshold grid after
+  other searches fail. The shared picture tests now require the extra
+  photograph and a seeded mirrored recovery in all ports.
+- Score QR masks in packed rows and columns in Rust and WASM. Cache only
+  version patterns and check polynomials. Compare each mask with the
+  original scorer at every version and correction level.
+- Speed up repeated RGBA rows and block thresholds. Add opt-in
+  interference filtering for live previews in Rust and WASM.
+- Add `retail::Scanner` for repeated camera frames in Rust, diagonal
+  searches and extra thresholds for uneven illumination. Two distinct
+  lines must still agree on the current product.
+- Add a [reproducible comparison](benchmarks/2026-12-13-m4/README.md)
+  with ZXing-WASM, jsQR and Paul Miller’s qr.
+
 ## 0.3.17
 
 - Add `retail::decode` to native Rust for EAN-13, EAN-8, UPC-A and UPC-E.
