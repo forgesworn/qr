@@ -13,6 +13,7 @@ const chromePath = process.env.CHROME ?? '/Applications/Google Chrome.app/Conten
 const requests = [];
 const loadBefore = loadavg();
 const wasmSha256 = createHash('sha256').update(await readFile(root + '/dist/qr.wasm')).digest('hex');
+const videoSha256 = createHash('sha256').update(await readFile(root + '/dist/video.wasm')).digest('hex');
 const revision = existsSync('.git') ? execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim() : null;
 const rivals = process.argv[2] ? await browserRivals(process.argv[2]) : undefined;
 const profile = await mkdtemp(join(tmpdir(), 'qr-chrome-'));
@@ -51,6 +52,12 @@ try {
  readers.preview=f=>preview.decode(f);
  const fast=await loadWasm(await (await fetch(wasmUrl)).arrayBuffer(),{search:'fast'});
  readers.fast=f=>fast.decode(f);
+ const {loadVideoReader,videoUrl}=await import('/dist/video.js');
+ const video=await loadVideoReader(await (await fetch(videoUrl)).arrayBuffer());
+ if(video.decode(frame)?.text!==found.text)throw Error('video frame failed');
+ video.reset();
+ if(video.decode(frame)?.text!==found.text)throw Error('video reset failed');
+ readers.video=f=>video.decode(f);
  if(${!!rivals})Object.assign(readers,(await import('/rivals.js')).readers);
  const timings=[];
  for(const f of timingFrames(ts.encode)){
@@ -82,7 +89,7 @@ try{
  closed=new Promise(resolve=>chrome.once('close',resolve));
  const failed=new Promise((_,reject)=>{chrome.once('error',reject);chrome.once('exit',code=>reject(Error('Chrome exited before completion: '+code)))});
  const result=await Promise.race([completed,failed,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Browser timeout')),rivals?240000:120000)})]);
- if(result.startsWith('PASS '))console.log(JSON.stringify({...JSON.parse(result.slice(5)),revision,wasmSha256,rivals:rivals?.identity,loadBefore,loadAfter:loadavg(),requests},null,2));else console.error(result);
+ if(result.startsWith('PASS '))console.log(JSON.stringify({...JSON.parse(result.slice(5)),revision,wasmSha256,videoSha256,rivals:rivals?.identity,loadBefore,loadAfter:loadavg(),requests},null,2));else console.error(result);
  if(!result.startsWith('PASS '))throw Error('Browser smoke failed');
  // The worker completes before the benchmark imports the TypeScript entry.
  const firstIndex=requests.indexOf('/dist/index.js');

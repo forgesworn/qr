@@ -24,7 +24,10 @@ avoid unbounded frame queues, and use a worker for untrusted or costly images.
 Search budgets bound candidate work; total memory and preprocessing still
 depend on image dimensions. WASM instances should be reused and disposed when
 finished; WebAssembly linear memory retains its high-water allocation while
-the instance remains alive.
+the instance remains alive. Load both optional modules from trusted package
+bytes. The standalone video reader holds its pixel workspace across calls.
+Call `reset()` to release that reference between streams. Releasing memory
+does not guarantee erasure of its contents.
 
 No decoder can guarantee the absence of wrong reads on every damaged input.
 The regression suites check exact expected payloads and reject known

@@ -308,6 +308,32 @@ The compact reader can miss difficult pictures. Use `decode` for the
 full search, including curved-symbol recovery. See the
 [download and accuracy comparison](benchmarks/2026-12-13-m4/README.md).
 
+### Decode independent video frames with a small download
+
+The unreleased `@forgesworn/qr/video` entry combines a short TypeScript search
+with a 3,429-byte WebAssembly module for pixel processing. Load it once
+per worker and pass it frames synchronously. The same image, stride and
+polarity options as `decode` apply.
+
+```ts
+import { loadVideoReader, videoUrl } from '@forgesworn/qr/video'
+
+const response = await fetch(videoUrl)
+if (!response.ok) throw new Error(`Pixel module returned HTTP ${response.status}`)
+const reader = await loadVideoReader(await response.arrayBuffer())
+const readFrame = (frame: ImageData) => reader.decode(frame)?.text
+
+// Call reader.reset() to drop the pixel workspace between streams.
+```
+
+Use the matching trusted bytes from `@forgesworn/qr/video.wasm` if your
+bundler handles assets separately. In Node, pass the result of
+`readFile(new URL(videoUrl))` from `node:fs/promises`. Each frame gets
+a fresh search. The reader can skip tiny symbols in static and miss
+curved or damaged codes. Use the default reader for still photos and
+`createDecoder()` for tracking a moving code. See the
+[M4 results](benchmarks/2026-12-13-m4/README.md).
+
 ### Read an uploaded picture or a screenshot
 
 ```ts

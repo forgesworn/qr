@@ -1,6 +1,14 @@
 # QR and retail comparison on Apple M4 Max
 
-This run compares the source in this revision with the 0.3.17 tree
+The [video reader comparison](VIDEO.md) covers the new standalone
+`@forgesworn/qr/video` entry. It read **174/184 photographs** and
+**174/192 synthetic frames** with zero wrong texts. Its 16,984 bytes
+gzipped include its pixel module. The new tests also distinguish
+96 valid empty messages from 192 patterns without a message.
+
+## Full, compact and fast results at `87dd675`
+
+This earlier run compares the source at `87dd675` with the 0.3.17 tree
 (`75c2343`) and three independent readers. The default WASM and TypeScript
 readers returned 181 exact labels on 184 photographs, including one extra
 image recovered by shifting the threshold grid. All 180 earlier reads survived. Preview tied
@@ -12,7 +20,7 @@ photographs and **172/192** synthetic pictures. In two Node runs it
 had lower median and p95 times than each rival on all six workloads.
 The same held on all three Chrome workloads. It gave up seven photo
 reads and five synthetic reads in total compared with full search.
-All readers tied on false positives. The smallest bundle and the
+All readers rejected the original 64 negative controls. The smallest bundle and the
 fastest reader are separate choices.
 
 The tables use the [repeat Node run](fast-repeat.json) and the
@@ -162,7 +170,7 @@ timing and the smallest ForgeSworn bundle belong to different builds.
 
 ## Reproduce
 
-Use Node 24.21.0 and JDK 21. Run from the repository root with a
+Use Node 24.21.0 and JDK 21. Run at `87dd675` from the repository root with a
 separate, compiled 0.3.17 tree at `$previous`. The third-party packages
 stay outside this project. Choose a disposable directory for them.
 

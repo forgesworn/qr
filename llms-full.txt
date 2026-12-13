@@ -315,6 +315,32 @@ The compact reader can miss difficult pictures. Use `decode` for the
 full search, including curved-symbol recovery. See the
 [download and accuracy comparison](https://github.com/forgesworn/qr/blob/main/benchmarks/2026-12-13-m4/README.md).
 
+### Decode independent video frames with a small download
+
+The unreleased `@forgesworn/qr/video` entry combines a short TypeScript search
+with a 3,429-byte WebAssembly module for pixel processing. Load it once
+per worker and pass it frames synchronously. The same image, stride and
+polarity options as `decode` apply.
+
+```ts
+import { loadVideoReader, videoUrl } from '@forgesworn/qr/video'
+
+const response = await fetch(videoUrl)
+if (!response.ok) throw new Error(`Pixel module returned HTTP ${response.status}`)
+const reader = await loadVideoReader(await response.arrayBuffer())
+const readFrame = (frame: ImageData) => reader.decode(frame)?.text
+
+// Call reader.reset() to drop the pixel workspace between streams.
+```
+
+Use the matching trusted bytes from `@forgesworn/qr/video.wasm` if your
+bundler handles assets separately. In Node, pass the result of
+`readFile(new URL(videoUrl))` from `node:fs/promises`. Each frame gets
+a fresh search. The reader can skip tiny symbols in static and miss
+curved or damaged codes. Use the default reader for still photos and
+`createDecoder()` for tracking a moving code. See the
+[M4 results](https://github.com/forgesworn/qr/blob/main/benchmarks/2026-12-13-m4/README.md).
+
 ### Read an uploaded picture or a screenshot
 
 ```ts
@@ -1040,6 +1066,12 @@ The result includes text, bytes and location, or is `undefined` when no code
 reads. For a complete camera example with permission handling and cleanup,
 see the [camera recipe](https://github.com/forgesworn/qr/blob/main/README.md#scan-with-the-camera).
 
+For independent frames, the unreleased
+[video reader](https://github.com/forgesworn/qr/blob/main/README.md#decode-independent-video-frames-with-a-small-download)
+pairs a short search with a small WebAssembly module. With this option,
+the application provides the module bytes and owns the frame queue.
+Use the tracked scanner above when you want to follow the same code.
+
 ## Migrate from jsQR
 
 `jsQR(rgba, width, height)?.data` becomes
@@ -1204,6 +1236,8 @@ camera pipelines can change the ranking.
 |---|---:|---:|---:|---:|
 | ForgeSworn TypeScript and WASM, each | 181 | 0 | 177 | 0 |
 | ForgeSworn compact TypeScript | 180 | 0 | 177 | 0 |
+| ForgeSworn video | 174 | 0 | 174 | 0 |
+| ForgeSworn WASM fast | 174 | 0 | 172 | 0 |
 | ZXing-WASM 3.1.9 | 171 | 1 | 167 | 0 |
 | jsQR 1.4.0 | 155 | 11 | 135 | 0 |
 | Paul Miller’s qr 0.7.2 | 144 | 8 | 142 | 0 |
@@ -1212,6 +1246,8 @@ camera pipelines can change the ranking.
 The separately bundled `decodeCompact` reader is 16,640 bytes gzipped.
 Paul Miller’s reader is 17,018 bytes and the full TypeScript decoder is
 21,685 bytes. The compact option misses one more curved image.
+The video entry uses 16,984 bytes including the compressed pixel module.
+It trades some recovery for shorter processing times on individual frames.
 For timings, separate encoder comparisons, optional WASM downloads and
 missed cases see the [M4 report](https://github.com/forgesworn/qr/blob/main/benchmarks/2026-12-13-m4/README.md).
 
@@ -1403,6 +1439,10 @@ npm install --save-exact @forgesworn/qr@0.3.17
 Use `import` with Node 22.13+ or an ES2022-capable browser/bundler. The ordinary
 entry point has no WebAssembly initialisation requirement. Import the optional
 backend from `@forgesworn/qr/wasm` and supply the bundled module bytes explicitly.
+
+The source branch also includes an unreleased `@forgesworn/qr/video`
+entry. It loads its own `video.wasm` asset. The npm consumer and the
+staged JSR consumer check both binaries independently.
 
 ## JSR installation
 
@@ -2233,6 +2273,54 @@ the same kind of handle as `read_picture`. The loader accepts `'full'`
 (the default), `'preview'` or `'fast'` for `search`. An unknown search
 or a missing requested export raises a range error. The choice applies
 to picture reads and tracking sessions only.
+
+### Small video reader
+
+The separate `@forgesworn/qr/video` entry exports `videoUrl` and
+`loadVideoReader(bytes)`. The URL resolves relative to the adapter. Pass
+an ArrayBuffer or Uint8Array containing the matching trusted WebAssembly
+pixel module. Loading performs no I/O. Each resolved reader owns its
+memory. `reset()` replaces its workspace with a fresh instance. Returned
+results survive subsequent calls and resets.
+
+The synchronous `decode(image, options?)` uses the ordinary image layout,
+stride and polarity validation. It returns the same result fields in
+input coordinates or undefined. Each call searches independently. Reserve
+one 65,536-byte page, two bytes per visible pixel rounded up together to
+eight-byte alignment, 16 bytes per rounded-up 8 by 8 tile and four bytes
+per visible pixel for edges. Throw RangeError before allocation if the sum
+exceeds 2,147,483,647. Pack visible pixels without padding, convert RGBA
+to luminance as usual and reuse this space for the planes and tables.
+
+Use the bounded live search above with the following changes.
+
+1. Replace the preview filter with the following check during the histogram
+   pass. Count samples after index zero whose high bit differs from the
+   pixel immediately before them in the flattened picture. Test for static
+   if this count exceeds 3/8 of the sample count, more than 10% of samples
+   lie in step 2's midpoint band and both dimensions are at least 128.
+   In 16 by 16 windows starting at (1, 1), stepping by eight and clamping
+   origins to the dimension minus 16, count changes of high bit from the
+   left and upper neighbours. Keep the frame if any count is outside
+   196–316 inclusive. Also keep it if any 7 by 7 high-bit patch matches a
+   one-pixel-per-module finder in either polarity with at most five
+   differences. Otherwise return no reading. A frame kept by these tests
+   uses the ordinary row step. All other frames use at least a two-row
+   step, omitting even-numbered rows from horizontal edge searches when
+   height is below 400.
+2. For either dimension under 40 use the sampled midpoint even without
+   a histogram gap. If the sample is constant, reject a uniform frame,
+   use 127.5 on a narrow frame and use local thresholds otherwise.
+   Only the separated classes of step 2 above count as a global split
+   for the search rules.
+3. Require two-copy agreement for direct reads at every threshold. After
+   trying all maps of a size, move straight to refinement if any candidate
+   with matching format copies and compatible version was retained.
+   As in the bounded live search, refine at most two and require two-copy
+   agreement on the refined read for a global split.
+
+This optional search can miss readable pictures, including small codes
+amid interference. It never changes the default decoder or grid reads.
 
 ### Reusable camera decoder
 
@@ -3859,7 +3947,10 @@ avoid unbounded frame queues, and use a worker for untrusted or costly images.
 Search budgets bound candidate work; total memory and preprocessing still
 depend on image dimensions. WASM instances should be reused and disposed when
 finished; WebAssembly linear memory retains its high-water allocation while
-the instance remains alive.
+the instance remains alive. Load both optional modules from trusted package
+bytes. The standalone video reader holds its pixel workspace across calls.
+Call `reset()` to release that reference between streams. Releasing memory
+does not guarantee erasure of its contents.
 
 No decoder can guarantee the absence of wrong reads on every damaged input.
 The regression suites check exact expected payloads and reject known

@@ -35,6 +35,8 @@ camera pipelines can change the ranking.
 |---|---:|---:|---:|---:|
 | ForgeSworn TypeScript and WASM, each | 181 | 0 | 177 | 0 |
 | ForgeSworn compact TypeScript | 180 | 0 | 177 | 0 |
+| ForgeSworn video | 174 | 0 | 174 | 0 |
+| ForgeSworn WASM fast | 174 | 0 | 172 | 0 |
 | ZXing-WASM 3.1.9 | 171 | 1 | 167 | 0 |
 | jsQR 1.4.0 | 155 | 11 | 135 | 0 |
 | Paul Miller’s qr 0.7.2 | 144 | 8 | 142 | 0 |
@@ -43,6 +45,8 @@ camera pipelines can change the ranking.
 The separately bundled `decodeCompact` reader is 16,640 bytes gzipped.
 Paul Miller’s reader is 17,018 bytes and the full TypeScript decoder is
 21,685 bytes. The compact option misses one more curved image.
+The video entry uses 16,984 bytes including the compressed pixel module.
+It trades some recovery for shorter processing times on individual frames.
 For timings, separate encoder comparisons, optional WASM downloads and
 missed cases see the [M4 report](../benchmarks/2026-12-13-m4/README.md).
 

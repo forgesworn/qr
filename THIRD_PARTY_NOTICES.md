@@ -2,7 +2,7 @@
 
 ForgeSworn QR source is MIT licensed; see [LICENSE](LICENSE).
 
-The optional bundled `qr.wasm` is compiled with Rust 1.96.0, commit
+The optional modules `qr.wasm` and `video.wasm` are compiled with Rust 1.96.0, commit
 `ac68faa20c58cbccd01ee7208bf3b6e93a7d7f96`. Compiled Rust support code and
 applicable upstream notices accompany the package in [licenses/](licenses/):
 

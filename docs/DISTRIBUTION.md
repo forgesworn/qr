@@ -34,6 +34,10 @@ Use `import` with Node 22.13+ or an ES2022-capable browser/bundler. The ordinary
 entry point has no WebAssembly initialisation requirement. Import the optional
 backend from `@forgesworn/qr/wasm` and supply the bundled module bytes explicitly.
 
+The source branch also includes an unreleased `@forgesworn/qr/video`
+entry. It loads its own `video.wasm` asset. The npm consumer and the
+staged JSR consumer check both binaries independently.
+
 ## JSR installation
 
 ```sh

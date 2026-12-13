@@ -527,6 +527,54 @@ the same kind of handle as `read_picture`. The loader accepts `'full'`
 or a missing requested export raises a range error. The choice applies
 to picture reads and tracking sessions only.
 
+### Small video reader
+
+The separate `@forgesworn/qr/video` entry exports `videoUrl` and
+`loadVideoReader(bytes)`. The URL resolves relative to the adapter. Pass
+an ArrayBuffer or Uint8Array containing the matching trusted WebAssembly
+pixel module. Loading performs no I/O. Each resolved reader owns its
+memory. `reset()` replaces its workspace with a fresh instance. Returned
+results survive subsequent calls and resets.
+
+The synchronous `decode(image, options?)` uses the ordinary image layout,
+stride and polarity validation. It returns the same result fields in
+input coordinates or undefined. Each call searches independently. Reserve
+one 65,536-byte page, two bytes per visible pixel rounded up together to
+eight-byte alignment, 16 bytes per rounded-up 8 by 8 tile and four bytes
+per visible pixel for edges. Throw RangeError before allocation if the sum
+exceeds 2,147,483,647. Pack visible pixels without padding, convert RGBA
+to luminance as usual and reuse this space for the planes and tables.
+
+Use the bounded live search above with the following changes.
+
+1. Replace the preview filter with the following check during the histogram
+   pass. Count samples after index zero whose high bit differs from the
+   pixel immediately before them in the flattened picture. Test for static
+   if this count exceeds 3/8 of the sample count, more than 10% of samples
+   lie in step 2's midpoint band and both dimensions are at least 128.
+   In 16 by 16 windows starting at (1, 1), stepping by eight and clamping
+   origins to the dimension minus 16, count changes of high bit from the
+   left and upper neighbours. Keep the frame if any count is outside
+   196–316 inclusive. Also keep it if any 7 by 7 high-bit patch matches a
+   one-pixel-per-module finder in either polarity with at most five
+   differences. Otherwise return no reading. A frame kept by these tests
+   uses the ordinary row step. All other frames use at least a two-row
+   step, omitting even-numbered rows from horizontal edge searches when
+   height is below 400.
+2. For either dimension under 40 use the sampled midpoint even without
+   a histogram gap. If the sample is constant, reject a uniform frame,
+   use 127.5 on a narrow frame and use local thresholds otherwise.
+   Only the separated classes of step 2 above count as a global split
+   for the search rules.
+3. Require two-copy agreement for direct reads at every threshold. After
+   trying all maps of a size, move straight to refinement if any candidate
+   with matching format copies and compatible version was retained.
+   As in the bounded live search, refine at most two and require two-copy
+   agreement on the refined read for a global split.
+
+This optional search can miss readable pictures, including small codes
+amid interference. It never changes the default decoder or grid reads.
+
 ### Reusable camera decoder
 
 The TypeScript `createDecoder()` helper returns an independent synchronous

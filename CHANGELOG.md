@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Add `@forgesworn/qr/video` for small browser downloads and a short
+  search on independent camera frames. The new reader uses TypeScript
+  and a separate pixel module. Existing imports keep their behaviour.
+- Compare rejection of message-free patterns with recognition of genuine
+  empty payloads across all four libraries.
+
 - Add `decodeCompact`, a smaller tree-shaken TypeScript reader with the
   same inputs and result fields and a shorter recovery search.
 - Retry a small, plausible QR symbol on a shifted threshold grid after

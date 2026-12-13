@@ -12,6 +12,12 @@ The opt-in fast WASM search led all three rivals on median and p95 in
 both Node runs and in Chrome. It read 174 photographs and 172 synthetic
 images. Fast missed 200 tiny symbols in noise that full search recovered
 in a separate 5,616-frame regression test.
+The [small video reader](benchmarks/2026-12-13-m4/VIDEO.md) combined a
+16,984-byte gzipped download with 174/184 photo and 174/192 synthetic
+reads. It rejected 192 structured negative controls and recognised all
+96 valid empty symbols in the paired comparison. It led on sustained
+median and p95 in both runs. In the second run Paul Miller’s qr had
+a lower first-pass photo p95, 1.210 ms against 1.285 ms.
 The separate compact TypeScript export measured 16,640 bytes gzipped
 versus 17,018 for Paul Miller’s reader and read 180 photographs. The
 [retail comparison](benchmarks/retail/README.md) covers Rust scan-line
