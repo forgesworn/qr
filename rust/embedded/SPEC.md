@@ -453,7 +453,7 @@ resizing and remove the four-pixel offset after shifting.
 ### Optional live preview in Rust and WebAssembly
 
 `decode::decode_preview` and the instance returned by
-`loadWasm(bytes, { skipInterference: true })` can skip frames that look
+`loadWasm(bytes, { search: 'preview' })` can skip frames that look
 like broadband interference. The setting applies to that instance's
 picture reads, including its tracking sessions. It does not change grid
 decoding. The ordinary decoder has this filter switched off. A small
@@ -489,6 +489,43 @@ tile rows of counts. It spends no finder or map allowance. The optional
 WASM export `read_preview` uses the same arguments and handle rules as
 `read_picture`. A loader asked to filter with an older binary lacking
 this export reports a range error.
+
+### Bounded live search in Rust and WebAssembly
+
+`decode::decode_fast` and `loadWasm(bytes, { search: 'fast' })` trade some
+recovery for shorter video frame processing. Apply the preview filter
+above. Where it would start the ordinary search, do the following instead.
+
+1. Sample luminance in row-major order from index zero with stride
+   `floor(pixelCount / 6144) | 1` (bitwise OR). Build a 256-bin histogram.
+   Among splits after each occupied bin that leave both groups non-empty,
+   maximise the product of the two group counts and the squared difference
+   of their means. Keep the first maximum. Try inverted first if the lower
+   group contains a majority, otherwise normal first. Always honour a
+   requested single polarity.
+2. If fewer than 6% of samples lie strictly within 20% of the means'
+   separation of their midpoint, use the midpoint as the threshold across
+   the picture. Otherwise use the ordinary thresholds. A constant sample
+   uses the ordinary thresholds and normal first. Return no reading when
+   all binary rows have identical horizontal edge positions, allowing
+   colours to swap.
+3. For each polarity try the ordinary two finder tolerances. Use only the
+   highest-ranked triple at each tolerance. Try its estimated size if it
+   produces maps. Also try four modules smaller and four larger when using
+   ordinary thresholds or when any finder estimates at most 2.5 pixels per
+   module. Read each map straight then mirrored. For the midpoint threshold
+   require agreement of both format copies as for reduced pictures.
+4. If no map reads, give up to the first two retained candidates the
+   ordinary second look, enforcing the same format rule. There are no
+   further retries. Each invocation uses at most 72 maps (two polarities,
+   two tolerances, three sizes, six maps) and two second looks. A tracking
+   session can invoke the search on both a crop and the whole frame.
+
+The optional WASM export `read_fast` takes the same arguments and returns
+the same kind of handle as `read_picture`. The loader accepts `'full'`
+(the default), `'preview'` or `'fast'` for `search`. An unknown search
+or a missing requested export raises a range error. The choice applies
+to picture reads and tracking sessions only.
 
 ### Reusable camera decoder
 

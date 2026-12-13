@@ -6,7 +6,7 @@ import { loadWasm } from '../src/wasm.js'
 it('keeps tiny symbols of both polarities in an otherwise noisy preview', async () => {
   const bytes = readFileSync(new URL('../wasm/qr.wasm', import.meta.url))
   const full = await loadWasm(bytes)
-  const preview = await loadWasm(bytes, { skipInterference: true })
+  const preview = await loadWasm(bytes, { search: 'preview' })
   try {
     const qr = encode('12345')
     let seed = 723
@@ -30,4 +30,36 @@ it('keeps tiny symbols of both polarities in an otherwise noisy preview', async 
     full.dispose()
     preview.dispose()
   }
+})
+
+it('supports bounded live reads with inversion, reflection, padding and session reuse', async () => {
+  const bytes = readFileSync(new URL('../wasm/qr.wasm', import.meta.url))
+  const fast = await loadWasm(bytes, { search: 'fast' })
+  try {
+    const text = 'https://example.com/live'
+    const qr = fast.encode(text, { ecc: 'M' })
+    expect(fast.decodeModules(qr.modules, qr.size)?.text).toBe(text)
+    for (const pitch of [1, 4]) for (const inverted of [false, true]) {
+      const width = (qr.size + 8) * pitch, stride = width + 11
+      const data = new Uint8Array((width - 1) * stride + width).fill(inverted ? 12 : 226)
+      for (let y = 0; y < qr.size * pitch; y++) for (let x = 0; x < qr.size * pitch; x++) {
+        if (qr.modules[Math.floor(x / pitch) * qr.size + Math.floor(y / pitch)]) {
+          data[(4 * pitch + y) * stride + 4 * pitch + x] = inverted ? 226 : 12
+        }
+      }
+      const before = data.slice(), image = { data, width, height: width }
+      const opts = { rowStride: stride }
+      const session = fast.createDecoder()
+      expect(fast.decode(image, opts)).toMatchObject({ text, mirrored: true, inverted })
+      expect(fast.decode(image, { ...opts, inversion: inverted ? 'normal' : 'inverted' })).toBeUndefined()
+      expect(session.decode(image, opts)?.text).toBe(text)
+      expect(session.decode(image, opts)?.text).toBe(text)
+      fast.reset()
+      expect(data).toEqual(before)
+    }
+    for (const width of [1, 11, 39, 97, 192]) {
+      expect(fast.decode({ width, height: 37, data: new Uint8Array(width * 37) })).toBeUndefined()
+    }
+  } finally { fast.dispose() }
+  await expect(loadWasm(bytes, { search: 'other' as 'fast' })).rejects.toThrow(RangeError)
 })

@@ -14,7 +14,8 @@ const { loadWasm } = await import(new URL('wasm.js', after))
 const bytes = dir => readFileSync(new URL('qr.wasm', dir))
 const previous = await loadOld(bytes(before))
 const full = await loadWasm(bytes(after))
-const preview = await loadWasm(bytes(after), { skipInterference: true })
+const preview = await loadWasm(bytes(after), { search: 'preview' })
+const fast = await loadWasm(bytes(after), { search: 'fast' })
 const suites = [
   ['development', '12345', 7654321, 321, 241, [1, 2, 3, 4, 5, 1.1, 1.25, 1.4, 1.5, 1.75], [0, 63, 95, 119, 127], 24, 0],
   ['fractional', 'SAND-822', 0x87a647b4, 193, 177, [1.05, 1.15, 1.2, 1.33, 1.45, 1.6, 1.85], [88, 110, 125], 16, 0.5],
@@ -26,7 +27,7 @@ for (const [set, text, seed, width, height, pitches, levels, positions, phase] o
   const random = () => (state = (Math.imul(state, 1664525) + 1013904223) >>> 0) >>> 24
   const qr = encode(text)
   const digest = createHash('sha256')
-  const scores = { frames: 0, previous: 0, full: 0, preview: 0, lostFull: [], lostPreview: [], wrong: [] }
+  const scores = { frames: 0, previous: 0, full: 0, preview: 0, fast: 0, lostFast: 0, lostFull: [], lostPreview: [], wrong: [] }
   for (const pitch of pitches) for (const margin of [0, 1, 4]) for (const grain of levels) {
     for (let k = 0; k < positions; k++) {
       const data = Uint8Array.from({ length: width * height }, random)
@@ -45,18 +46,21 @@ for (const [set, text, seed, width, height, pitches, levels, positions, phase] o
       const frame = { width, height, data }
       const id = [pitch, margin, grain, k]
       const a = previous.decode(frame)?.text, b = full.decode(frame)?.text, d = preview.decode(frame)?.text
+      const e = fast.decode(frame)?.text
       scores.frames++
       scores.previous += Number(a === text)
       scores.full += Number(b === text)
       scores.preview += Number(d === text)
+      scores.fast += Number(e === text)
+      scores.lostFast += Number(b === text && e !== text)
       if (a === text && b !== text) scores.lostFull.push(id)
       if (b === text && d !== text) scores.lostPreview.push(id)
-      if ([a, b, d].some(v => v !== undefined && v !== text)) scores.wrong.push(id)
+      if ([a, b, d, e].some(v => v !== undefined && v !== text)) scores.wrong.push(id)
     }
   }
   report[set] = { ...scores, sha256: digest.digest('hex') }
 }
-for (const reader of [previous, full, preview]) reader.dispose()
+for (const reader of [previous, full, preview, fast]) reader.dispose()
 console.log(JSON.stringify(report, null, 2))
 for (const result of Object.values(report)) {
   assert.deepEqual(result.wrong, [])

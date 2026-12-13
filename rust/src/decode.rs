@@ -1,6 +1,7 @@
 //! The whole decoder: the ordinary search in each polarity (SPEC.md steps 3 to
 //! 7), the second look (step 8) and the reduced-size pass (step 9).
 
+mod fast;
 mod interference;
 use std::rc::Rc;
 
@@ -125,18 +126,28 @@ struct Budget {
 /// 0, `row_stride` under `width`, or `data` too short. `work` is added to, as
 /// the TypeScript's `decodeCounted` does.
 pub fn decode(data: &[u8], width: usize, height: usize, channels: usize, row_stride: usize, inversion: Inversion, work: Option<&mut Work>) -> Option<Reading> {
-    decode_frame(data, width, height, channels, row_stride, inversion, work, false)
+    decode_frame(data, width, height, channels, row_stride, inversion, work, Search::Full)
 }
 
 /// As [decode], with an early no-read for apparent broadband interference.
 /// Intended for live previews. Very small symbols buried in static can be
 /// missed, so use [decode] when every frame matters.
 pub fn decode_preview(data: &[u8], width: usize, height: usize, channels: usize, row_stride: usize, inversion: Inversion, work: Option<&mut Work>) -> Option<Reading> {
-    decode_frame(data, width, height, channels, row_stride, inversion, work, true)
+    decode_frame(data, width, height, channels, row_stride, inversion, work, Search::Preview)
 }
 
+/// Short search for live video. Uses the preview interference filter, a
+/// contrast-dependent threshold and at most 72 maps and two second looks.
+/// Use [decode] on a still image when a missed reading matters.
+pub fn decode_fast(data: &[u8], width: usize, height: usize, channels: usize, row_stride: usize, inversion: Inversion, work: Option<&mut Work>) -> Option<Reading> {
+    decode_frame(data, width, height, channels, row_stride, inversion, work, Search::Fast)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Search { Full, Preview, Fast }
+
 #[allow(clippy::too_many_arguments)]
-fn decode_frame(data: &[u8], width: usize, height: usize, channels: usize, row_stride: usize, inversion: Inversion, mut work: Option<&mut Work>, preview: bool) -> Option<Reading> {
+pub(crate) fn decode_frame(data: &[u8], width: usize, height: usize, channels: usize, row_stride: usize, inversion: Inversion, mut work: Option<&mut Work>, search: Search) -> Option<Reading> {
     if (channels != 1 && channels != 4) || width == 0 || height == 0 || row_stride < width {
         return None;
     }
@@ -145,7 +156,8 @@ fn decode_frame(data: &[u8], width: usize, height: usize, channels: usize, row_s
         return None;
     }
     let luminance = to_luminance(data, width, height, channels, row_stride);
-    if preview && interference::interference(&luminance) { return None; }
+    if search != Search::Full && interference::interference(&luminance) { return None; }
+    if search == Search::Fast { return fast::search(&luminance, inversion, work); }
     let mut budget = Budget { maps: MAX_MAPS, second: SECOND_LOOKS as u32, here: MAX_MAPS, ..Budget::default() };
     let mut hints = Vec::new();
     let mut overflow = Vec::new();

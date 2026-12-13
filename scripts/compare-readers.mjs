@@ -26,8 +26,9 @@ const js = await import(build + '/index.js')
 const { loadWasm } = await import(build + '/wasm.js')
 const bytes = readFileSync(build + '/qr.wasm')
 const wasm = await loadWasm(bytes)
-const preview = WebAssembly.Module.exports(new WebAssembly.Module(bytes)).some(e => e.name === 'read_preview')
-  ? await loadWasm(bytes, { skipInterference: true }) : undefined
+const exports = WebAssembly.Module.exports(new WebAssembly.Module(bytes)).map(e => e.name)
+const preview = exports.includes('read_preview') ? await loadWasm(bytes, { search: 'preview' }) : undefined
+const fast = exports.includes('read_fast') ? await loadWasm(bytes, { search: 'fast' }) : undefined
 const modules = {}
 const binaries = {}
 for (const kind of ['reader', 'writer']) {
@@ -46,6 +47,7 @@ const readMiller = (image, options) => {
 const readers = {
   wasm: image => wasm.decode(image)?.text,
   ...(preview ? { preview: image => preview.decode(image)?.text } : {}),
+  ...(fast ? { fast: image => fast.decode(image)?.text } : {}),
   typescript: image => js.decode(image)?.text,
   ...(js.decodeCompact ? { compact: image => js.decodeCompact(image)?.text } : {}),
   zxing: async image => (await modules.reader.readBarcodes(image, opts))[0]?.text,
@@ -179,6 +181,7 @@ for (const [name, frames] of Object.entries({ photos, synthetic, controls })) {
   report.accuracy[name] = { count: frames.length, digest: digest.digest('hex'), scores }
   console.error(name, Object.fromEntries(Object.entries(scores).map(([n,v]) => [n, [v.exact, v.wrong.length]])))
 }
+fast?.dispose()
 preview?.dispose()
 wasm.dispose()
 console.log(JSON.stringify(report, null, 2))

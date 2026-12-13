@@ -175,6 +175,21 @@ describe.skipIf(!cached)('photographs', () => {
     return results.get(p.id)
   }
 
+  it('reads at least 174 photographs with the short video search and returns no wrong text', async () => {
+    const fast = await loadWasm(readFileSync(new URL('../wasm/qr.wasm', import.meta.url)), { search: 'fast' })
+    let count = 0
+    try {
+      for (const photo of manifest.photos) {
+        const actual = fast.decode(load(photo))
+        if (actual) {
+          expect(actual.text, photo.id).toBe(expected(photo))
+          count++
+        }
+      }
+      expect(count).toBeGreaterThanOrEqual(174)
+    } finally { fast.dispose() }
+  }, 1_800_000)
+
   it('preserves the compact reader’s photograph set without wrong text', () => {
     for (const photo of manifest.photos) {
       const actual = decodeCompact(load(photo))

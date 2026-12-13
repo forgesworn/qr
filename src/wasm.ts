@@ -33,7 +33,9 @@ const REQUIRED = [
   'encode_text', 'encode_bytes', 'encode_error', 'qr_size', 'qr_version', 'qr_mask', 'qr_mode',
   'qr_level', 'qr_segments', 'qr_segment_mode', 'qr_segment_count', 'qr_modules', 'qr_free',
 ] as const
-type Native = { memory: WebAssembly.Memory; read_preview?: (...args: number[]) => number } & Record<typeof REQUIRED[number], (...args: number[]) => number>
+type NativeFunction = (...args: number[]) => number
+type Native = { memory: WebAssembly.Memory; read_preview?: NativeFunction; read_fast?: NativeFunction }
+  & Record<typeof REQUIRED[number], NativeFunction>
 const LEVELS: readonly ErrorCorrection[] = ['L', 'M', 'Q', 'H']
 const MODES: readonly Mode[] = ['numeric', 'alphanumeric', 'byte']
 const INVERSIONS = { both: 0, normal: 1, inverted: 2 }
@@ -45,10 +47,12 @@ const kind = (value: unknown) => Object.prototype.toString.call(value).slice(8, 
  * independent; returned bytes/modules are copies that survive reset/disposal.
  */
 export async function loadWasm(bytes: Uint8Array | ArrayBuffer, options: {
-  /** Skip apparent broadband interference in live preview. This can miss tiny codes in static. */
-  readonly skipInterference?: boolean
+  /** Preview skips apparent static. Fast also limits recovery. Both can miss codes the default full search reads. */
+  readonly search?: 'full' | 'preview' | 'fast'
 } = {}): Promise<WasmQr> {
-  const preview = options.skipInterference === true
+  const search = options.search === undefined ? 'full' : options.search
+  if (search !== 'full' && search !== 'preview' && search !== 'fast') throw new RangeError('Unknown picture search')
+  const entry = search === 'fast' ? 'read_fast' : search === 'preview' ? 'read_preview' : 'read_picture'
   if (kind(bytes) !== 'Uint8Array' && kind(bytes) !== 'ArrayBuffer') throw new TypeError('loadWasm needs module bytes')
   const binary = new Uint8Array(bytes)
   let memory: WebAssembly.Memory | undefined
@@ -62,7 +66,7 @@ export async function loadWasm(bytes: Uint8Array | ArrayBuffer, options: {
   memory = instance.exports.memory
   let native: Native | undefined = instance.exports as Native
   if (native.qr_abi_version() !== 2) throw new RangeError('Unsupported QR WebAssembly ABI version')
-  if (preview && typeof native.read_preview !== 'function') throw new RangeError('This module lacks interference filtering')
+  if (typeof native[entry] !== 'function') throw new RangeError('This module lacks the requested picture search')
   let pointer = 0
   let capacity = 0
   let generation = 0
@@ -168,7 +172,7 @@ export async function loadWasm(bytes: Uint8Array | ArrayBuffer, options: {
         const start = y * stride * channels
         input.set(image.data.subarray(start, start + rowBytes), y * rowBytes)
       }
-      const read = preview ? x.read_preview! : x.read_picture
+      const read = x[entry]!
       const h = read(pointer, length, width, height, channels, width, INVERSIONS[inversion])
       if (h === 0) return unread(x)
       try {

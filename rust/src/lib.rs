@@ -156,7 +156,7 @@ mod exports {
     // them as high * 2^32 + low. They stay readable after a call that read
     // nothing.
 
-    use crate::decode::{decode as decode_picture, Inversion, Place};
+    use crate::decode::{decode_frame, Inversion, Place, Search};
     use crate::locate::Work;
     use crate::symbol::{decode_modules, Fnc1, Payload};
 
@@ -198,7 +198,7 @@ mod exports {
     /// `ptr` must address `len` readable bytes.
     #[no_mangle]
     pub unsafe extern "C" fn read_picture(ptr: *const u8, len: usize, width: u32, height: u32, channels: u32, row_stride: u32, inversion: u32) -> u32 {
-        read_frame(ptr, len, width, height, channels, row_stride, inversion, false)
+        read_frame(ptr, len, width, height, channels, row_stride, inversion, Search::Full)
     }
 
     /// Live preview with an optional early exit on broadband interference.
@@ -207,11 +207,20 @@ mod exports {
     /// `ptr` must address `len` readable bytes, as in `read_picture`.
     #[no_mangle]
     pub unsafe extern "C" fn read_preview(ptr: *const u8, len: usize, width: u32, height: u32, channels: u32, row_stride: u32, inversion: u32) -> u32 {
-        read_frame(ptr, len, width, height, channels, row_stride, inversion, true)
+        read_frame(ptr, len, width, height, channels, row_stride, inversion, Search::Preview)
+    }
+
+    /// Bounded search for live video.
+    ///
+    /// # Safety
+    /// `ptr` must address `len` readable bytes, as in `read_picture`.
+    #[no_mangle]
+    pub unsafe extern "C" fn read_fast(ptr: *const u8, len: usize, width: u32, height: u32, channels: u32, row_stride: u32, inversion: u32) -> u32 {
+        read_frame(ptr, len, width, height, channels, row_stride, inversion, Search::Fast)
     }
 
     #[allow(clippy::too_many_arguments)]
-    unsafe fn read_frame(ptr: *const u8, len: usize, width: u32, height: u32, channels: u32, row_stride: u32, inversion: u32, preview: bool) -> u32 {
+    unsafe fn read_frame(ptr: *const u8, len: usize, width: u32, height: u32, channels: u32, row_stride: u32, inversion: u32, search: Search) -> u32 {
         set_work([0; 8]);
         if channels != 1 && channels != 4 {
             return fail(2);
@@ -234,8 +243,7 @@ mod exports {
         }
         let pixels = std::slice::from_raw_parts(ptr, len);
         let mut work = Work::default();
-        let read = if preview { super::decode::decode_preview } else { decode_picture };
-        let found = read(pixels, width as usize, height as usize, channels as usize, row_stride as usize, inversion, Some(&mut work));
+        let found = decode_frame(pixels, width as usize, height as usize, channels as usize, row_stride as usize, inversion, Some(&mut work), search);
         set_work([work.steps, work.compared, work.scanned, work.maps, work.second, work.meshes, work.probed, work.reduced]);
         match found {
             Some(r) => handle(Read { payload: r.payload, mirrored: r.mirrored, inverted: r.inverted, location: Some(r.location) }),

@@ -11,7 +11,8 @@
   version patterns and check polynomials. Compare each mask with the
   original scorer at every version and correction level.
 - Speed up repeated RGBA rows and block thresholds. Add opt-in
-  interference filtering for live previews in Rust and WASM.
+  `preview` and `fast` searches for live video in Rust and WASM. Preview
+  filters static. Fast also limits recovery to shorten slow frame times.
 - Add `retail::Scanner` for repeated camera frames in Rust, diagonal
   searches and extra thresholds for uneven illumination. Two distinct
   lines must still agree on the current product.

@@ -8,6 +8,10 @@ controls, browser footprints and reproduction commands. The new source
 reads 181/184 photographs and 177/192 synthetic images with zero wrong
 texts and no false positives on 64 controls. WASM leads the warm encoder
 cases. The default still trails on static and p95 for difficult pictures.
+The opt-in fast WASM search led all three rivals on median and p95 in
+both Node runs and in Chrome. It read 174 photographs and 172 synthetic
+images. Fast missed 200 tiny symbols in noise that full search recovered
+in a separate 5,616-frame regression test.
 The separate compact TypeScript export measured 16,640 bytes gzipped
 versus 17,018 for Paul Miller’s reader and read 180 photographs. The
 [retail comparison](benchmarks/retail/README.md) covers Rust scan-line

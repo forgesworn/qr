@@ -848,13 +848,16 @@ on all 2,412 in that earlier qualification. Install the native crate with
 [API documentation](https://docs.rs/forgesworn-qr) for its input contracts.
 
 The npm package includes an optional WebAssembly backend, imported separately
-from the TypeScript entry. The bundled module is about 281 kB (274 KiB) before compression.
+from the TypeScript entry. The bundled module is about 286 kB (280 KiB) before compression.
 Fetch and instantiate it once, then reuse it for frames. A live camera
 with occasional broadband interference can opt into
-`loadWasm(bytes, { skipInterference: true })` to skip apparent static.
-Tiny codes in interference can be missed. The default keeps the full
-search. The [M4 comparison](https://github.com/forgesworn/qr/blob/main/benchmarks/2026-12-13-m4/README.md) reports
-both modes.
+`loadWasm(bytes, { search: 'preview' })` to skip apparent static.
+For a shorter search on every frame, use `loadWasm(bytes, { search: 'fast' })`.
+This includes the preview filter and limits each search to 72 maps and
+two recovery attempts. Both options can miss tiny codes in static. Fast
+can also miss curved or damaged symbols. Keep the default full search for
+still pictures. The [M4 comparison](https://github.com/forgesworn/qr/blob/main/benchmarks/2026-12-13-m4/README.md)
+reports each mode separately.
 
 ```ts
 import { loadWasm, wasmUrl } from '@forgesworn/qr/wasm'
@@ -1615,8 +1618,10 @@ PNG/JPEG loader or canvas renderer in the crate.
 
 For a camera that sometimes produces broadband interference,
 `decode::decode_preview` can skip apparent static. Very small symbols in
-static can be missed. Keep `decode::decode` for still pictures and any
-frame that needs the full search.
+static can be missed. `decode::decode_fast` includes that filter and
+limits each search to 72 maps and two second looks. It can also miss
+curved or damaged symbols. Keep `decode::decode` for still pictures and
+any frame that needs the full search.
 
 Use `retail::decode` to read EAN-13, EAN-8, UPC-A and UPC-E from 8-bit
 greyscale pixels. Its row stride is in bytes. `Reading::gtin14` returns the
@@ -1637,7 +1642,8 @@ for building its tables. Forced masks bypass the pattern cache.
 ## API and input contracts
 
 The supported application entry points are `encode::encode`,
-`decode::decode`, `decode::decode_preview`, `symbol::decode_modules`, `retail::decode`, `retail::Scanner`, `render::to_svg` and
+`decode::decode`, `decode::decode_preview`, `decode::decode_fast`,
+`symbol::decode_modules`, `retail::decode`, `retail::Scanner`, `render::to_svg` and
 `render::to_terminal`, together with their option and result types.
 Version 0.3 is a pre-1.0 release: breaking API changes require a new minor
 version. The publicly accessible pipeline stages (`front`, `binarise`,
@@ -2154,7 +2160,7 @@ resizing and remove the four-pixel offset after shifting.
 ### Optional live preview in Rust and WebAssembly
 
 `decode::decode_preview` and the instance returned by
-`loadWasm(bytes, { skipInterference: true })` can skip frames that look
+`loadWasm(bytes, { search: 'preview' })` can skip frames that look
 like broadband interference. The setting applies to that instance's
 picture reads, including its tracking sessions. It does not change grid
 decoding. The ordinary decoder has this filter switched off. A small
@@ -2190,6 +2196,43 @@ tile rows of counts. It spends no finder or map allowance. The optional
 WASM export `read_preview` uses the same arguments and handle rules as
 `read_picture`. A loader asked to filter with an older binary lacking
 this export reports a range error.
+
+### Bounded live search in Rust and WebAssembly
+
+`decode::decode_fast` and `loadWasm(bytes, { search: 'fast' })` trade some
+recovery for shorter video frame processing. Apply the preview filter
+above. Where it would start the ordinary search, do the following instead.
+
+1. Sample luminance in row-major order from index zero with stride
+   `floor(pixelCount / 6144) | 1` (bitwise OR). Build a 256-bin histogram.
+   Among splits after each occupied bin that leave both groups non-empty,
+   maximise the product of the two group counts and the squared difference
+   of their means. Keep the first maximum. Try inverted first if the lower
+   group contains a majority, otherwise normal first. Always honour a
+   requested single polarity.
+2. If fewer than 6% of samples lie strictly within 20% of the means'
+   separation of their midpoint, use the midpoint as the threshold across
+   the picture. Otherwise use the ordinary thresholds. A constant sample
+   uses the ordinary thresholds and normal first. Return no reading when
+   all binary rows have identical horizontal edge positions, allowing
+   colours to swap.
+3. For each polarity try the ordinary two finder tolerances. Use only the
+   highest-ranked triple at each tolerance. Try its estimated size if it
+   produces maps. Also try four modules smaller and four larger when using
+   ordinary thresholds or when any finder estimates at most 2.5 pixels per
+   module. Read each map straight then mirrored. For the midpoint threshold
+   require agreement of both format copies as for reduced pictures.
+4. If no map reads, give up to the first two retained candidates the
+   ordinary second look, enforcing the same format rule. There are no
+   further retries. Each invocation uses at most 72 maps (two polarities,
+   two tolerances, three sizes, six maps) and two second looks. A tracking
+   session can invoke the search on both a crop and the whole frame.
+
+The optional WASM export `read_fast` takes the same arguments and returns
+the same kind of handle as `read_picture`. The loader accepts `'full'`
+(the default), `'preview'` or `'fast'` for `search`. An unknown search
+or a missing requested export raises a range error. The choice applies
+to picture reads and tracking sessions only.
 
 ### Reusable camera decoder
 

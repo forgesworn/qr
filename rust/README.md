@@ -31,8 +31,10 @@ PNG/JPEG loader or canvas renderer in the crate.
 
 For a camera that sometimes produces broadband interference,
 `decode::decode_preview` can skip apparent static. Very small symbols in
-static can be missed. Keep `decode::decode` for still pictures and any
-frame that needs the full search.
+static can be missed. `decode::decode_fast` includes that filter and
+limits each search to 72 maps and two second looks. It can also miss
+curved or damaged symbols. Keep `decode::decode` for still pictures and
+any frame that needs the full search.
 
 Use `retail::decode` to read EAN-13, EAN-8, UPC-A and UPC-E from 8-bit
 greyscale pixels. Its row stride is in bytes. `Reading::gtin14` returns the
@@ -53,7 +55,8 @@ for building its tables. Forced masks bypass the pattern cache.
 ## API and input contracts
 
 The supported application entry points are `encode::encode`,
-`decode::decode`, `decode::decode_preview`, `symbol::decode_modules`, `retail::decode`, `retail::Scanner`, `render::to_svg` and
+`decode::decode`, `decode::decode_preview`, `decode::decode_fast`,
+`symbol::decode_modules`, `retail::decode`, `retail::Scanner`, `render::to_svg` and
 `render::to_terminal`, together with their option and result types.
 Version 0.3 is a pre-1.0 release: breaking API changes require a new minor
 version. The publicly accessible pipeline stages (`front`, `binarise`,

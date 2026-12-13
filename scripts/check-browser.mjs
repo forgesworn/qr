@@ -47,8 +47,10 @@ try {
  const {timingFrames,summary}=await import('/scripts/comparison-fixtures.mjs');
  const detector=formats.includes('qr_code')?new BarcodeDetector({formats:['qr_code']}):undefined;
  const readers={typescript:f=>ts.decode(f),wasm:f=>wasm.decode(f),...(detector?{native:f=>detector.detect(new ImageData(f.data,f.width,f.height))}:{})};
- const preview=await loadWasm(await (await fetch(wasmUrl)).arrayBuffer(),{skipInterference:true});
+ const preview=await loadWasm(await (await fetch(wasmUrl)).arrayBuffer(),{search:'preview'});
  readers.preview=f=>preview.decode(f);
+ const fast=await loadWasm(await (await fetch(wasmUrl)).arrayBuffer(),{search:'fast'});
+ readers.fast=f=>fast.decode(f);
  if(${!!rivals})Object.assign(readers,(await import('/rivals.js')).readers);
  const timings=[];
  for(const f of timingFrames(ts.encode)){
@@ -64,7 +66,7 @@ try {
    }
    timings.push({name:f.name,...Object.fromEntries(Object.entries(samples).map(([n,v])=>[n,summary(v)]))});
  }
- preview.dispose();wasm.reset();wasm.dispose();
+ fast.dispose();preview.dispose();wasm.reset();wasm.dispose();
  document.querySelector('#result').textContent='PASS '+JSON.stringify({userAgent:navigator.userAgent,worker:true,charsetCases:cases.length,wasmSession:true,native,formats,rounds:25,warmup:5,timings});
 }catch(e){document.querySelector('#result').textContent='FAIL '+e.stack}
 await fetch('/done',{method:'POST',body:document.querySelector('#result').textContent});

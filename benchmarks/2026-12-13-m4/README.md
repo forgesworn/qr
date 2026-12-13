@@ -7,19 +7,29 @@ image recovered by shifting the threshold grid. All 180 earlier reads survived. 
 them on the photographs. All three missed `s1-qrcode-4-30`,
 `s1-qrcode-4-33` and `s2-qrcode-2-_940`.
 
-The initial Node and Chrome runs below are from `62c377e`. A
-[second Node run](compact.json) adds the separate `decodeCompact`
-entry. Both runs used the same pixels, rival versions and WASM binaries.
+For live video, `loadWasm(bytes, { search: 'fast' })` read **174/184**
+photographs and **172/192** synthetic pictures. In two Node runs it
+had lower median and p95 times than each rival on all six workloads.
+The same held on all three Chrome workloads. It gave up seven photo
+reads and five synthetic reads in total compared with full search.
+All readers tied on false positives. The smallest bundle and the
+fastest reader are separate choices.
+
+The tables use the [repeat Node run](fast-repeat.json) and the
+[Chrome run](fast-browser.json) with the same packaged WASM. The
+[first Node run](fast.json) began under higher machine load and had
+more variable fixed-frame times. All exact, missed and wrong cases
+agreed across the two runs. Both include the time spent on misses.
 
 ## Compact TypeScript entry
 
 With only `decodeCompact` imported, esbuild produced 38,935 bytes of
 JavaScript, or **16,640 bytes gzipped**. This is 378 bytes below Paul
 Miller’s reader with the same settings. The full TypeScript decoder in
-this second build is 21,685 bytes gzipped. Compact read 180/184 photos
+this build is 21,685 bytes gzipped. Compact read 180/184 photos
 and 177/192 synthetic pictures, with zero wrong texts or false positives.
 It also missed the curved photo `s2-qrcode-2-high-res-1`. Its photo
-median / p95 was 0.52 / 5.14 ms. This is a download-size option. Timings
+median / p95 was 0.31 / 3.01 ms. This is a download-size option. Timings
 from the WASM backend do not apply to this bundle.
 
 ## Exact text
@@ -33,6 +43,8 @@ or normalised. All 64 negative controls must return no reading.
 |---|---:|---:|---:|
 | Previous WASM | 180 / 0 / 4 | 177 / 0 / 15 | 0 |
 | Current WASM, preview or TypeScript, each | 181 / 0 / 3 | 177 / 0 / 15 | 0 |
+| WASM fast | 174 / 0 / 10 | 172 / 0 / 20 | 0 |
+| TypeScript compact | 180 / 0 / 4 | 177 / 0 / 15 | 0 |
 | ZXing-WASM 3.1.9 | 171 / 1 / 12 | 167 / 0 / 25 | 0 |
 | jsQR 1.4.0 | 155 / 11 / 18 | 135 / 0 / 57 | 0 |
 | Paul Miller’s qr 0.7.2 | 144 / 8 / 32 | 142 / 0 / 50 | 0 |
@@ -40,7 +52,8 @@ or normalised. All 64 negative controls must return no reading.
 
 These photographs are regression fixtures. The additional image helped
 develop the shifted-grid recovery. The synthetic set uses qrcode 1.5.4
-and the existing 192 validation transforms. There are 16 controls each
+and the existing 192 validation transforms. These inputs helped tune
+the fast search, so these results are regression measurements. There are 16 controls each
 with static, a gradient, chequers and a noisy patch. These counts describe
 these inputs only. No phone or physical camera was used.
 
@@ -56,23 +69,27 @@ Image generation, loading and module initialisation are outside it.
 | Reader | Clean | Blank | Static | Photos | Synthetic | Controls |
 |---|---:|---:|---:|---:|---:|---:|
 | Previous WASM | 1.66 / 1.71 | 1.23 / 1.25 | 21.44 / 39.66 | 0.19 / 1.55 | 0.53 / 10.66 | 7.61 / 14.02 |
-| Current WASM | 0.55 / 0.58 | 0.31 / 0.33 | 20.63 / 31.91 | 0.16 / 1.53 | 0.47 / 10.27 | 7.30 / 14.21 |
-| WASM preview | 0.52 / 0.55 | 0.31 / 0.33 | 3.52 / 3.59 | 0.14 / 1.35 | 0.41 / 10.19 | 0.44 / 13.08 |
-| TypeScript | 3.66 / 6.88 | 2.43 / 3.33 | 49.65 / 75.69 | 0.38 / 4.87 | 0.98 / 23.85 | 17.89 / 37.98 |
-| ZXing-WASM | 2.10 / 2.34 | 2.19 / 2.33 | 8.31 / 8.75 | 0.27 / 1.32 | 0.60 / 1.27 | 0.38 / 0.61 |
-| jsQR | 11.78 / 23.63 | 16.19 / 27.73 | 775.90 / 1264.34 | 2.17 / 11.47 | 6.40 / 107.38 | 28.75 / 52.68 |
-| Paul Miller’s qr | 1.12 / 1.70 | 2.02 / 2.21 | 6.40 / 8.45 | 0.26 / 1.26 | 0.59 / 1.16 | 0.38 / 0.61 |
-| Same, unlimited | 1.06 / 1.20 | 1.98 / 2.69 | 20.74 / 28.10 | 0.24 / 1.33 | 0.55 / 1.18 | 0.35 / 4.01 |
+| WASM | 0.51 / 0.54 | 0.31 / 0.33 | 20.28 / 20.82 | 0.15 / 1.46 | 0.46 / 10.18 | 7.24 / 14.16 |
+| WASM preview | 0.49 / 0.52 | 0.31 / 0.32 | 3.42 / 3.55 | 0.14 / 1.32 | 0.41 / 10.01 | 0.44 / 13.04 |
+| WASM fast | 0.36 / 0.38 | 0.32 / 0.34 | 3.41 / 3.54 | 0.16 / 0.66 | 0.24 / 0.72 | 0.15 / 0.29 |
+| TypeScript | 3.42 / 4.82 | 2.42 / 2.48 | 48.00 / 53.65 | 0.34 / 4.55 | 0.96 / 22.82 | 17.71 / 38.05 |
+| TypeScript compact | 3.39 / 3.94 | 2.41 / 2.46 | 26.76 / 29.75 | 0.31 / 3.01 | 0.90 / 18.95 | 13.46 / 29.10 |
+| ZXing-WASM | 2.00 / 2.17 | 2.15 / 2.27 | 8.18 / 8.40 | 0.25 / 1.26 | 0.59 / 1.27 | 0.39 / 0.62 |
+| jsQR | 11.41 / 18.39 | 16.42 / 22.72 | 1152.50 / 1204.41 | 2.11 / 12.23 | 7.39 / 130.30 | 33.40 / 69.94 |
+| Paul Miller’s qr | 1.05 / 1.48 | 1.95 / 2.54 | 6.44 / 7.25 | 0.24 / 1.11 | 0.57 / 1.09 | 0.37 / 0.60 |
+| Same, unlimited | 1.00 / 1.49 | 1.90 / 2.00 | 20.55 / 22.26 | 0.23 / 1.19 | 0.54 / 1.09 | 0.36 / 4.05 |
 
-WASM leads on the clean and blank frames. The default full search spends
-longer on random noise and has a higher p95 on difficult pictures than
-ZXing-WASM and Paul Miller’s qr. Interference filtering is a separate
-opt-in policy for live preview. A small symbol buried in static can look
-like noise. The full search remains the default.
+Full WASM leads the rivals on clean and blank frames. Its extensive
+recovery takes longer on random noise and has higher p95 times on
+difficult pictures than ZXing-WASM and Paul Miller’s qr. Preview applies
+the interference filter and retains full recovery. Fast includes this
+filter, chooses a threshold from the frame’s contrast and bounds each
+search at 72 maps and two second looks. The full search remains the
+default. Neither optional policy changes module-grid decoding.
 
 ### Browser check
 
-[Headless Chrome 159](browser.json) ran from a temporary profile against
+[Headless Chrome 159](fast-browser.json) ran from a temporary profile against
 a loopback server. Each cell shows median / p95 milliseconds over 25
 calls after five warm-ups. Chrome also read the canvas from a worker,
 checked six character-set cases and reused a camera session. The run
@@ -81,21 +98,23 @@ matches the packaged binary.
 
 | Reader | Clean | Blank | Static |
 |---|---:|---:|---:|
-| WASM | 0.7 / 0.7 | 0.4 / 0.4 | 20.6 / 21.0 |
-| WASM preview | 0.7 / 0.8 | 0.4 / 0.5 | 3.4 / 3.5 |
-| TypeScript | 3.2 / 3.6 | 2.1 / 2.3 | 48.8 / 51.9 |
-| ZXing-WASM | 2.5 / 2.9 | 2.5 / 2.7 | 8.4 / 8.9 |
-| jsQR | 13.2 / 14.3 | 16.9 / 18.3 | 791.5 / 1248.5 |
-| Paul Miller’s qr | 1.4 / 1.7 | 2.4 / 2.5 | 6.6 / 7.2 |
+| WASM | 0.6 / 0.6 | 0.3 / 0.4 | 20.5 / 20.6 |
+| WASM preview | 0.5 / 0.6 | 0.3 / 0.4 | 3.4 / 3.5 |
+| WASM fast | 0.4 / 0.4 | 0.3 / 0.4 | 3.4 / 3.5 |
+| TypeScript | 2.8 / 3.0 | 1.9 / 1.9 | 48.7 / 49.7 |
+| ZXing-WASM | 2.1 / 2.4 | 2.2 / 2.3 | 8.3 / 8.5 |
+| jsQR | 10.6 / 11.6 | 14.3 / 14.5 | 767.2 / 1146.4 |
+| Paul Miller’s qr | 1.2 / 1.4 | 2.1 / 2.3 | 6.6 / 7.1 |
 
 ### Interference regression
 
-[5,616 small symbols in noise](interference.json) exercise both
+[5,616 small symbols in noise](fast-interference.json) exercise both
 polarities, variable margins and fractional module sizes. The first two
 sets helped develop the filter. The third uses a different seed, text and
 geometry. The previous release read 2,789 and the full and preview
-decoders each read 2,796. No earlier reading was lost and no wrong text
-was returned. This covers only the generator's noise distribution.
+decoders each read 2,796, retaining all earlier reads. Fast read 2,596,
+missing 200 that the full reader recovered. No mode returned wrong text.
+Only ForgeSworn variants ran on these extra regression inputs.
 
 ## Encoder timing
 
@@ -110,10 +129,10 @@ outside timing for verification. jsQR has no encoder.
 | Encoder | URL | Mixed | 1,000 digits | 1,200 bytes |
 |---|---:|---:|---:|---:|
 | Previous WASM | 40.6 / 87.5 | 262.7 / 306.4 | 575.8 / 625.5 | 1228.8 / 1264.0 |
-| Current WASM | 10.3 / 21.3 | 34.3 / 47.7 | 32.7 / 40.3 | 85.0 / 99.5 |
-| TypeScript | 72.6 / 128.3 | 320.0 / 430.9 | 829.0 / 1005.8 | 1734.5 / 1849.2 |
-| ZXing-WASM | 304.2 / 449.4 | 1479.9 / 1676.1 | 4056.3 / 4177.0 | 16523.0 / 17052.7 |
-| Paul Miller’s qr | 18.0 / 28.3 | 51.9 / 79.2 | 92.8 / 109.1 | 189.0 / 209.0 |
+| WASM | 8.9 / 13.9 | 33.4 / 44.2 | 32.4 / 39.4 | 85.3 / 100.7 |
+| TypeScript | 64.5 / 105.5 | 323.2 / 447.5 | 800.1 / 1069.3 | 1725.5 / 1816.8 |
+| ZXing-WASM | 280.9 / 297.0 | 1441.4 / 1586.4 | 3983.8 / 4142.0 | 16251.0 / 16773.3 |
+| Paul Miller’s qr | 15.0 / 19.7 | 52.2 / 74.0 | 91.8 / 110.0 | 185.7 / 209.8 |
 
 The first call for a version builds its packed mask patterns. Using
 every version retains about 1.54 MB of these tables, plus 8 KiB per
@@ -130,14 +149,15 @@ tree-shaken imports. No download is inferred from npm archive size.
 
 | Library | Reader | Encoder |
 |---|---:|---:|
-| ForgeSworn TypeScript | 21,674 | 5,102 |
-| ForgeSworn WASM | 112,801 | 112,801 |
+| ForgeSworn TypeScript | 21,685 | 5,102 |
+| ForgeSworn TypeScript compact | 16,640 | — |
+| ForgeSworn WASM, any search | 115,202 | 115,202 |
 | ZXing-WASM | 429,583 | 327,350 |
 | jsQR | 47,236 | — |
 | Paul Miller’s qr | 17,018 | 6,571 |
 
-The TypeScript encoder is the smallest here. The subsequent compact
-reader is smaller than every reader in this table. The fastest ForgeSworn
+The TypeScript encoder is the smallest here. The compact reader is
+the smallest reader in this table. The fastest ForgeSworn
 timing and the smallest ForgeSworn bundle belong to different builds.
 
 ## Reproduce
@@ -152,19 +172,24 @@ npm run fetch-photos
 rivals=$(mktemp -d)
 npm install --prefix "$rivals" --ignore-scripts --no-audit --no-fund --save-exact \
   zxing-wasm@3.1.9 jsqr@1.4.0 qr@0.7.2 qrcode@1.5.4 esbuild@0.27.0
-node scripts/compare-readers.mjs "$rivals" dist > compact.json
+node scripts/compare-readers.mjs "$rivals" dist > fast.json
+node scripts/check-browser.mjs "$rivals" > fast-browser.json
+node scripts/compare-readers.mjs "$rivals" dist > fast-repeat.json
 node scripts/compare-readers.mjs "$rivals" "$previous/dist" > baseline.json
-node scripts/compare-interference.mjs "$previous/dist" dist > interference.json
-node scripts/check-browser.mjs "$rivals" > browser.json
+node scripts/compare-interference.mjs "$previous/dist" dist > fast-interference.json
 ```
 
-For the initial measurements, repeat the same commands at `62c377e`,
-writing `candidate.json` instead of `compact.json`.
+For the earlier [Node](candidate.json), [browser](browser.json) and
+[interference](interference.json) results use the scripts at `62c377e`.
+The [first compact build](compact.json) used `ecfabef`. Both earlier
+builds predate fast search and the three-way loader option.
 
-[Baseline](baseline.json) and [candidate](candidate.json) retain build and
-input digests, options, timings and case IDs. Only the WASM comparison
-with the previous revision uses the baseline run. Competitor numbers come
-from the candidate run. ZXing-WASM reads one QR symbol with rotation,
+[Baseline](baseline.json) and both current Node reports retain build
+and input digests, options, timings and case IDs. The previous WASM
+numbers come from the baseline run. Competitor numbers are from the
+same repeat run as the current readers.
+
+ZXing-WASM reads one QR symbol with rotation,
 inversion, downscaling and harder search enabled. jsQR attempts both
 polarities. The default and unlimited qr rows use the same public entry.
 [Retail results](../retail/README.md) cover the separate Rust EAN/UPC API.

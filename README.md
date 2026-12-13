@@ -841,13 +841,16 @@ on all 2,412 in that earlier qualification. Install the native crate with
 [API documentation](https://docs.rs/forgesworn-qr) for its input contracts.
 
 The npm package includes an optional WebAssembly backend, imported separately
-from the TypeScript entry. The bundled module is about 281 kB (274 KiB) before compression.
+from the TypeScript entry. The bundled module is about 286 kB (280 KiB) before compression.
 Fetch and instantiate it once, then reuse it for frames. A live camera
 with occasional broadband interference can opt into
-`loadWasm(bytes, { skipInterference: true })` to skip apparent static.
-Tiny codes in interference can be missed. The default keeps the full
-search. The [M4 comparison](benchmarks/2026-12-13-m4/README.md) reports
-both modes.
+`loadWasm(bytes, { search: 'preview' })` to skip apparent static.
+For a shorter search on every frame, use `loadWasm(bytes, { search: 'fast' })`.
+This includes the preview filter and limits each search to 72 maps and
+two recovery attempts. Both options can miss tiny codes in static. Fast
+can also miss curved or damaged symbols. Keep the default full search for
+still pictures. The [M4 comparison](benchmarks/2026-12-13-m4/README.md)
+reports each mode separately.
 
 ```ts
 import { loadWasm, wasmUrl } from '@forgesworn/qr/wasm'
