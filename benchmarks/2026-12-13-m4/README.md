@@ -1,6 +1,11 @@
 # QR and retail comparison on Apple M4 Max
 
-The [video reader comparison](VIDEO.md) covers the new standalone
+The [latest measurements](UPDATE.md) include the optimised TypeScript
+encoder, batches of changing payloads and the revised video search.
+
+## Video reader at `97b2b6c`
+
+The [video reader comparison](VIDEO.md) covers the standalone
 `@forgesworn/qr/video` entry. It read **174/184 photographs** and
 **174/192 synthetic frames** with zero wrong texts. Its 16,984 bytes
 gzipped include its pixel module. The new tests also distinguish

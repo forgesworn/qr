@@ -42,13 +42,15 @@ camera pipelines can change the ranking.
 | Paul Miller’s qr 0.7.2 | 144 | 8 | 142 | 0 |
 | Paul Miller’s qr with unlimited effort and time | 145 | 8 | 147 | 0 |
 
-The separately bundled `decodeCompact` reader is 16,640 bytes gzipped.
+The separately bundled `decodeCompact` reader is 16,520 bytes gzipped.
 Paul Miller’s reader is 17,018 bytes and the full TypeScript decoder is
-21,685 bytes. The compact option misses one more curved image.
-The video entry uses 16,984 bytes including the compressed pixel module.
-It trades some recovery for shorter processing times on individual frames.
+21,418 bytes. The compact option misses one more curved image.
+The video entry uses 16,900 bytes including the compressed pixel module.
+It led the three competitors on median and p95 scan times across the
+tested Node and Chrome workloads. Its 118-byte advantage over Miller’s
+reader depends on the bundler and compression settings.
 For timings, separate encoder comparisons, optional WASM downloads and
-missed cases see the [M4 report](../benchmarks/2026-12-13-m4/README.md).
+missed cases see the [M4 report](../benchmarks/2026-12-13-m4/UPDATE.md).
 
 #### Version 0.3.15
 

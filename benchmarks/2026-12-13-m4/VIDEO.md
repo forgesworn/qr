@@ -1,5 +1,8 @@
 # Small video reader on Apple M4 Max
 
+These measurements cover `97b2b6c`. See the [follow-up](UPDATE.md)
+for the revised reader and the changing-payload encoder comparison.
+
 The `@forgesworn/qr/video` import uses one reader throughout this
 comparison. The browser bundle and its required pixel module together
 measured **16,984 bytes gzipped**. The next smallest rival was Paul

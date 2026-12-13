@@ -306,12 +306,12 @@ const read = (image: ImageData) => decodeCompact(image)?.text
 
 The compact reader can miss difficult pictures. Use `decode` for the
 full search, including curved-symbol recovery. See the
-[download and accuracy comparison](benchmarks/2026-12-13-m4/README.md).
+[download and accuracy comparison](benchmarks/2026-12-13-m4/UPDATE.md).
 
 ### Decode independent video frames with a small download
 
 The unreleased `@forgesworn/qr/video` entry combines a short TypeScript search
-with a 3,429-byte WebAssembly module for pixel processing. Load it once
+with a 3,635-byte WebAssembly module for pixel processing. Load it once
 per worker and pass it frames synchronously. The same image, stride and
 polarity options as `decode` apply.
 
@@ -332,7 +332,7 @@ bundler handles assets separately. In Node, pass the result of
 a fresh search. The reader can skip tiny symbols in static and miss
 curved or damaged codes. Use the default reader for still photos and
 `createDecoder()` for tracking a moving code. See the
-[M4 results](benchmarks/2026-12-13-m4/README.md).
+[M4 results](benchmarks/2026-12-13-m4/UPDATE.md).
 
 ### Read an uploaded picture or a screenshot
 

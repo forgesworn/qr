@@ -1,0 +1,204 @@
+{
+  "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+  "worker": true,
+  "charsetCases": 6,
+  "wasmSession": true,
+  "native": "https://example.com/browser",
+  "formats": [
+    "aztec",
+    "code_128",
+    "code_39",
+    "code_93",
+    "data_matrix",
+    "ean_13",
+    "ean_8",
+    "itf",
+    "pdf417",
+    "qr_code",
+    "upc_e"
+  ],
+  "rounds": 25,
+  "warmup": 5,
+  "timings": [
+    {
+      "name": "clean",
+      "typescript": {
+        "medianMs": 2.799999713897705,
+        "p95Ms": 4.599999904632568
+      },
+      "wasm": {
+        "medianMs": 0.5999999046325684,
+        "p95Ms": 0.6999998092651367
+      },
+      "native": {
+        "medianMs": 7.700000286102295,
+        "p95Ms": 8.200000286102295
+      },
+      "preview": {
+        "medianMs": 0.5,
+        "p95Ms": 0.5999999046325684
+      },
+      "fast": {
+        "medianMs": 0.40000009536743164,
+        "p95Ms": 0.5
+      },
+      "video": {
+        "medianMs": 0.5,
+        "p95Ms": 0.5999999046325684
+      },
+      "zxing": {
+        "medianMs": 2.1999998092651367,
+        "p95Ms": 2.3000001907348633
+      },
+      "jsqr": {
+        "medianMs": 10.700000286102295,
+        "p95Ms": 12.200000286102295
+      },
+      "miller": {
+        "medianMs": 1.1999998092651367,
+        "p95Ms": 1.4000000953674316
+      }
+    },
+    {
+      "name": "blank",
+      "typescript": {
+        "medianMs": 1.8999996185302734,
+        "p95Ms": 2
+      },
+      "wasm": {
+        "medianMs": 0.3000001907348633,
+        "p95Ms": 0.40000009536743164
+      },
+      "native": {
+        "medianMs": 6.400000095367432,
+        "p95Ms": 7
+      },
+      "preview": {
+        "medianMs": 0.3000001907348633,
+        "p95Ms": 0.40000009536743164
+      },
+      "fast": {
+        "medianMs": 0.3000001907348633,
+        "p95Ms": 0.40000009536743164
+      },
+      "video": {
+        "medianMs": 0.20000028610229492,
+        "p95Ms": 0.3000001907348633
+      },
+      "zxing": {
+        "medianMs": 2.1999998092651367,
+        "p95Ms": 2.4000000953674316
+      },
+      "jsqr": {
+        "medianMs": 14.599999904632568,
+        "p95Ms": 15.200000286102295
+      },
+      "miller": {
+        "medianMs": 2.1000003814697266,
+        "p95Ms": 2.3000001907348633
+      }
+    },
+    {
+      "name": "noise",
+      "typescript": {
+        "medianMs": 46.69999980926514,
+        "p95Ms": 49
+      },
+      "wasm": {
+        "medianMs": 20.200000286102295,
+        "p95Ms": 21.09999990463257
+      },
+      "native": {
+        "medianMs": 8.299999713897705,
+        "p95Ms": 9.300000190734863
+      },
+      "preview": {
+        "medianMs": 3.3000001907348633,
+        "p95Ms": 3.5
+      },
+      "fast": {
+        "medianMs": 3.299999713897705,
+        "p95Ms": 3.5
+      },
+      "video": {
+        "medianMs": 3,
+        "p95Ms": 3.200000286102295
+      },
+      "zxing": {
+        "medianMs": 8.199999809265137,
+        "p95Ms": 8.700000286102295
+      },
+      "jsqr": {
+        "medianMs": 765.2999997138977,
+        "p95Ms": 1148.3000001907349
+      },
+      "miller": {
+        "medianMs": 6.700000286102295,
+        "p95Ms": 7.200000286102295
+      }
+    }
+  ],
+  "revision": null,
+  "wasmSha256": "ad5d5d992ff1e8ba4112674f7942ebf2027d1cfdbc2bbc2354bf19f3c9389d11",
+  "videoSha256": "4831c3a644e76e98c43a7b3908b20b1759955e2cc73a7d358b26b7d918fa98eb",
+  "rivals": {
+    "versions": {
+      "zxing-wasm": "3.1.9",
+      "jsqr": "1.4.0",
+      "qr": "0.7.2",
+      "esbuild": "0.27.0"
+    },
+    "binary": "98354cd653ca45dd875673c34ab4b0e995672f3eda758d6ab79a1ed8b77811f1",
+    "bundle": "7183283d536bb143d6689e7a6a27c2b35db77caef95182e33e99ac8f2cbbf159"
+  },
+  "loadBefore": [
+    10.47705078125,
+    53.50830078125,
+    104.0634765625
+  ],
+  "loadAfter": [
+    8.40576171875,
+    48.19775390625,
+    100.08837890625
+  ],
+  "requests": [
+    "/",
+    "/dist/wasm.js",
+    "/dist/wasm-text.js",
+    "/dist/session.js",
+    "/dist/errors.js",
+    "/dist/image.js",
+    "/favicon.ico",
+    "/dist/text.js",
+    "/dist/qr.wasm",
+    "/dist/wasm.js",
+    "/dist/wasm-text.js",
+    "/dist/session.js",
+    "/dist/errors.js",
+    "/dist/image.js",
+    "/dist/text.js",
+    "/dist/qr.wasm",
+    "/dist/index.js",
+    "/dist/encode.js",
+    "/dist/svg.js",
+    "/dist/canvas.js",
+    "/dist/terminal.js",
+    "/dist/decode.js",
+    "/dist/compact.js",
+    "/dist/scanner.js",
+    "/dist/tables.js",
+    "/dist/binarise.js",
+    "/dist/locate.js",
+    "/dist/refine.js",
+    "/dist/symbol.js",
+    "/dist/rs.js",
+    "/scripts/comparison-fixtures.mjs",
+    "/dist/qr.wasm",
+    "/dist/qr.wasm",
+    "/dist/video.js",
+    "/dist/video.wasm",
+    "/rivals.js",
+    "/zxing.wasm",
+    "/done"
+  ]
+}

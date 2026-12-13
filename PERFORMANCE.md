@@ -2,26 +2,30 @@
 
 ## M4 Max comparison with ZXing-WASM, jsQR and Paul Miller’s qr
 
-The [13 December comparison](benchmarks/2026-12-13-m4/README.md) records
-the Node and Chrome timings, exact reads, wrong results, negative
-controls, browser footprints and reproduction commands. The new source
-reads 181/184 photographs and 177/192 synthetic images with zero wrong
-texts and no false positives on 64 controls. WASM leads the warm encoder
-cases. The default still trails on static and p95 for difficult pictures.
-The opt-in fast WASM search led all three rivals on median and p95 in
-both Node runs and in Chrome. It read 174 photographs and 172 synthetic
-images. Fast missed 200 tiny symbols in noise that full search recovered
-in a separate 5,616-frame regression test.
-The [small video reader](benchmarks/2026-12-13-m4/VIDEO.md) combined a
-16,984-byte gzipped download with 174/184 photo and 174/192 synthetic
-reads. It rejected 192 structured negative controls and recognised all
-96 valid empty symbols in the paired comparison. It led on sustained
-median and p95 in both runs. In the second run Paul Miller’s qr had
-a lower first-pass photo p95, 1.210 ms against 1.285 ms.
-The separate compact TypeScript export measured 16,640 bytes gzipped
-versus 17,018 for Paul Miller’s reader and read 180 photographs. The
-[retail comparison](benchmarks/retail/README.md) covers Rust scan-line
-tracking and diagonal barcodes separately.
+The [13 December follow-up](benchmarks/2026-12-13-m4/UPDATE.md)
+compares identical RGBA inputs on Node and headless Chrome. Full search
+read 181/184 photos and 177/192 synthetic frames. The standalone video
+reader read 174/184 and 174/192 at 16,900 bytes gzipped, including its
+pixel module. Compact TypeScript read 180/184 and 177/192 at 16,520
+bytes. All three returned zero wrong texts, rejected all 64 standard
+and 192 structured negatives and recognised all 96 genuine empty codes.
+
+Video and WASM fast each led the three competitors on median and p95
+for the six Node workloads in both runs and the three Chrome workloads.
+Earlier video builds sometimes trailed on first-pass photo p95.
+On 5,616 tiny symbols in noise video missed 255 codes recovered by
+full search and WASM fast missed 200. The full search takes longer on
+difficult inputs. The [earlier report](benchmarks/2026-12-13-m4/README.md)
+includes the comparison with 0.3.17.
+
+The warm WASM encoder led competing encoders on all measured payload
+families. On changing messages the separate TypeScript encoder improved
+median encode time by a factor of 4.2 to 15.3 over `97b2b6c`. It grew
+from 5,102 to 5,959 bytes gzipped. Miller’s encoder measured 6,571 bytes
+and had lower median latency on short URLs and the fixed mixed input.
+
+The [retail comparison](benchmarks/retail/README.md) covers Rust
+scan-line tracking and diagonal barcodes separately.
 
 ## Faster low-resolution retry and recovery of grainy symbols
 

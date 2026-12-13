@@ -1,0 +1,44 @@
+{
+  "development": {
+    "frames": 3600,
+    "previous": 1984,
+    "full": 1987,
+    "preview": 1987,
+    "fast": 1836,
+    "video": 1815,
+    "lostFast": 151,
+    "lostVideo": 172,
+    "lostFull": [],
+    "lostPreview": [],
+    "wrong": [],
+    "sha256": "2e1f0725c2bcc594680a9359361489dec28d1890ceb9912a0f7250a907bc72d7"
+  },
+  "fractional": {
+    "frames": 1008,
+    "previous": 347,
+    "full": 348,
+    "preview": 348,
+    "fast": 332,
+    "video": 303,
+    "lostFast": 16,
+    "lostVideo": 45,
+    "lostFull": [],
+    "lostPreview": [],
+    "wrong": [],
+    "sha256": "0369f9dae300b0a3c781ec63cdb4cac2945cef3db4f6579bb7321d42bf95153a"
+  },
+  "additional": {
+    "frames": 1008,
+    "previous": 458,
+    "full": 461,
+    "preview": 461,
+    "fast": 428,
+    "video": 423,
+    "lostFast": 33,
+    "lostVideo": 38,
+    "lostFull": [],
+    "lostPreview": [],
+    "wrong": [],
+    "sha256": "2e6b3362f346a85af3c8826dfeeda78235e32c75d6300f3d89eaadf2a0508472"
+  }
+}

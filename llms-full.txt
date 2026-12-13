@@ -313,12 +313,12 @@ const read = (image: ImageData) => decodeCompact(image)?.text
 
 The compact reader can miss difficult pictures. Use `decode` for the
 full search, including curved-symbol recovery. See the
-[download and accuracy comparison](https://github.com/forgesworn/qr/blob/main/benchmarks/2026-12-13-m4/README.md).
+[download and accuracy comparison](https://github.com/forgesworn/qr/blob/main/benchmarks/2026-12-13-m4/UPDATE.md).
 
 ### Decode independent video frames with a small download
 
 The unreleased `@forgesworn/qr/video` entry combines a short TypeScript search
-with a 3,429-byte WebAssembly module for pixel processing. Load it once
+with a 3,635-byte WebAssembly module for pixel processing. Load it once
 per worker and pass it frames synchronously. The same image, stride and
 polarity options as `decode` apply.
 
@@ -339,7 +339,7 @@ bundler handles assets separately. In Node, pass the result of
 a fresh search. The reader can skip tiny symbols in static and miss
 curved or damaged codes. Use the default reader for still photos and
 `createDecoder()` for tracking a moving code. See the
-[M4 results](https://github.com/forgesworn/qr/blob/main/benchmarks/2026-12-13-m4/README.md).
+[M4 results](https://github.com/forgesworn/qr/blob/main/benchmarks/2026-12-13-m4/UPDATE.md).
 
 ### Read an uploaded picture or a screenshot
 
@@ -1243,13 +1243,15 @@ camera pipelines can change the ranking.
 | Paul Miller’s qr 0.7.2 | 144 | 8 | 142 | 0 |
 | Paul Miller’s qr with unlimited effort and time | 145 | 8 | 147 | 0 |
 
-The separately bundled `decodeCompact` reader is 16,640 bytes gzipped.
+The separately bundled `decodeCompact` reader is 16,520 bytes gzipped.
 Paul Miller’s reader is 17,018 bytes and the full TypeScript decoder is
-21,685 bytes. The compact option misses one more curved image.
-The video entry uses 16,984 bytes including the compressed pixel module.
-It trades some recovery for shorter processing times on individual frames.
+21,418 bytes. The compact option misses one more curved image.
+The video entry uses 16,900 bytes including the compressed pixel module.
+It led the three competitors on median and p95 scan times across the
+tested Node and Chrome workloads. Its 118-byte advantage over Miller’s
+reader depends on the bundler and compression settings.
 For timings, separate encoder comparisons, optional WASM downloads and
-missed cases see the [M4 report](https://github.com/forgesworn/qr/blob/main/benchmarks/2026-12-13-m4/README.md).
+missed cases see the [M4 report](https://github.com/forgesworn/qr/blob/main/benchmarks/2026-12-13-m4/UPDATE.md).
 
 #### Version 0.3.15
 

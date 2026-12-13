@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Speed up TypeScript encoding with packed mask scoring, a smaller
+  segmentation plan and direct codeword writes. The chosen segments,
+  masks and module grids stay the same. Compare changing payloads with
+  the previous encoder, ZXing-WASM and Paul Miller’s qr.
+- Share format and placement tables across readers. Skip impossible
+  alignment matches earlier and process opaque RGBA pixels in pairs in
+  the video reader.
 - Add `@forgesworn/qr/video` for small browser downloads and a short
   search on independent camera frames. The new reader uses TypeScript
   and a separate pixel module. Existing imports keep their behaviour.
