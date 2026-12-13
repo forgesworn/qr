@@ -26,9 +26,9 @@ The library itself never fetches an asset automatically.
 ## Install and pin
 
 ```sh
-npm install --save-exact @forgesworn/qr@0.3.18
-# Equivalent: pnpm add --save-exact @forgesworn/qr@0.3.18
-# Equivalent: yarn add --exact @forgesworn/qr@0.3.18
+npm install --save-exact @forgesworn/qr@0.3.19
+# Equivalent: pnpm add --save-exact @forgesworn/qr@0.3.19
+# Equivalent: yarn add --exact @forgesworn/qr@0.3.19
 ```
 
 Use `import` with Node 22.13+ or an ES2022-capable browser/bundler. The ordinary
@@ -41,12 +41,12 @@ The npm and JSR consumer tests check both binaries independently.
 ## JSR installation
 
 ```sh
-deno add jsr:@forgesworn/qr@0.3.18
+deno add jsr:@forgesworn/qr@0.3.19
 ```
 
 ```ts
-import { encode, decode } from 'jsr:@forgesworn/qr@0.3.18'
-import { loadWasm, wasmUrl } from 'jsr:@forgesworn/qr@0.3.18/wasm'
+import { encode, decode } from 'jsr:@forgesworn/qr@0.3.19'
+import { loadWasm, wasmUrl } from 'jsr:@forgesworn/qr@0.3.19/wasm'
 ```
 
 The JSR package has the same API as npm. Supply WASM bytes explicitly when using
@@ -61,7 +61,7 @@ For Kotlin with Gradle:
 
 ```kotlin
 repositories { mavenCentral() }
-dependencies { implementation("io.github.forgesworn:qr:0.3.18") }
+dependencies { implementation("io.github.forgesworn:qr:0.3.19") }
 ```
 
 Import `dev.forgesworn.qr.*`. JVM 17 is required; only the Kotlin standard
@@ -75,7 +75,7 @@ under `META-INF/third-party/`. The documentation site serves the
 ## Native Rust
 
 ```sh
-cargo add forgesworn-qr@0.3.18
+cargo add forgesworn-qr@0.3.19
 ```
 
 See the [Rust guide](../rust/README.md) for API contracts, pixel layout and

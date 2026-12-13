@@ -1,6 +1,6 @@
 {
   "name": "@forgesworn/qr",
-  "version": "0.3.18",
+  "version": "0.3.19",
   "description": "Generate QR codes and scan photos or camera frames locally in TypeScript. SVG, canvas and terminal output, zero runtime dependencies and optional WebAssembly.",
   "type": "module",
   "main": "./dist/index.js",

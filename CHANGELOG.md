@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.19
+
+- Try tilted, inverted and damaged QR codes in the [live browser demo](https://forgesworn.github.io/qr/). All three examples run locally.
+- Choose a reader with the [comparison guide](https://forgesworn.github.io/qr/choosing.html). It separates full recovery, compact downloads and video latency, with [raw results from 0.3.18](https://forgesworn.github.io/qr/qr-0.3.18-m4.json).
+- Find runnable examples in the README, the packaged browser, Kotlin and embedded guides, and the [AI documentation index](https://forgesworn.github.io/qr/llms.txt). Each documentation page also has a Markdown version.
+- This release updates documentation and package metadata. The QR algorithms and public APIs are unchanged.
+
 ## 0.3.18
 
 - Speed up TypeScript encoding with packed mask scoring, a smaller
