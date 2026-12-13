@@ -418,6 +418,38 @@ pipeline:
 25. Shifted thresholds. On a small picture with a plausible full-size
     candidate, retry once with the threshold grid shifted by half a block.
 
+### Compact TypeScript reader
+
+`decodeCompact(image, options?)` has the same input validation, polarity
+options, return type and pixel coordinate system as `decode`. It makes a
+shorter search so a tree-shaking bundler can omit most deferred recovery
+code. Applications opt into this API separately. It may miss a readable
+image or return a different symbol on a frame containing several codes.
+
+In each pass try the requested polarities and finder tolerances in
+ordinary order. Use the first two ranked triples per tolerance. If the
+estimated size gives maps, also try four modules smaller and four larger,
+in that order. Sample through each map at module centres, clipped as in
+step 7. Try straight and transposed reads. The original-size first pass
+has up to 144 maps. Every later pass has up to 30 and requires step 9's
+two-copy format agreement. Each pass may refine up to four size-compatible
+candidates with agreement, in step 8 order, under that pass's format rule.
+Always check version, error correction and payload as in the full decoder.
+
+After the ordinary pass fails, try these in order, stopping on success.
+
+1. Half resolution when each dimension is at least 42 pixels.
+2. Invert the full luminance and search the normal polarity only when
+   inverted reads were requested or allowed. Report the read as inverted.
+3. Step 23's contrast-only thresholds if any pixel changes side.
+4. Step 22's fourfold enlargement if any original triple tried has a mean
+   pitch at most 2.5 pixels and the input has at most 262,144 pixels.
+5. Step 25's shifted grid if the original pass retained a candidate and
+   the input meets step 25's dimension and area limits.
+
+There are no other retries. Scale locations back to the input after
+resizing and remove the four-pixel offset after shifting.
+
 ### Optional live preview in Rust and WebAssembly
 
 `decode::decode_preview` and the instance returned by

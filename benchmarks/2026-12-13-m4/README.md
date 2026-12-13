@@ -7,6 +7,21 @@ image recovered by shifting the threshold grid. All 180 earlier reads survived. 
 them on the photographs. All three missed `s1-qrcode-4-30`,
 `s1-qrcode-4-33` and `s2-qrcode-2-_940`.
 
+The initial Node and Chrome runs below are from `62c377e`. A
+[second Node run](compact.json) adds the separate `decodeCompact`
+entry. Both runs used the same pixels, rival versions and WASM binaries.
+
+## Compact TypeScript entry
+
+With only `decodeCompact` imported, esbuild produced 38,935 bytes of
+JavaScript, or **16,640 bytes gzipped**. This is 378 bytes below Paul
+Miller’s reader with the same settings. The full TypeScript decoder in
+this second build is 21,685 bytes gzipped. Compact read 180/184 photos
+and 177/192 synthetic pictures, with zero wrong texts or false positives.
+It also missed the curved photo `s2-qrcode-2-high-res-1`. Its photo
+median / p95 was 0.52 / 5.14 ms. This is a download-size option. Timings
+from the WASM backend do not apply to this bundle.
+
 ## Exact text
 
 Each library receives the same RGBA pixels. The first result must match the
@@ -121,9 +136,9 @@ tree-shaken imports. No download is inferred from npm archive size.
 | jsQR | 47,236 | — |
 | Paul Miller’s qr | 17,018 | 6,571 |
 
-The TypeScript encoder is the smallest here. Paul Miller’s qr has the
-smallest reader. The fastest ForgeSworn timing and the smallest
-ForgeSworn bundle belong to different builds.
+The TypeScript encoder is the smallest here. The subsequent compact
+reader is smaller than every reader in this table. The fastest ForgeSworn
+timing and the smallest ForgeSworn bundle belong to different builds.
 
 ## Reproduce
 
@@ -137,11 +152,14 @@ npm run fetch-photos
 rivals=$(mktemp -d)
 npm install --prefix "$rivals" --ignore-scripts --no-audit --no-fund --save-exact \
   zxing-wasm@3.1.9 jsqr@1.4.0 qr@0.7.2 qrcode@1.5.4 esbuild@0.27.0
-node scripts/compare-readers.mjs "$rivals" dist > candidate.json
+node scripts/compare-readers.mjs "$rivals" dist > compact.json
 node scripts/compare-readers.mjs "$rivals" "$previous/dist" > baseline.json
 node scripts/compare-interference.mjs "$previous/dist" dist > interference.json
 node scripts/check-browser.mjs "$rivals" > browser.json
 ```
+
+For the initial measurements, repeat the same commands at `62c377e`,
+writing `candidate.json` instead of `compact.json`.
 
 [Baseline](baseline.json) and [candidate](candidate.json) retain build and
 input digests, options, timings and case IDs. Only the WASM comparison

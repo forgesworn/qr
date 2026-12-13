@@ -291,6 +291,23 @@ Start with a bounded frame size such as 1280×720 and measure on your devices.
 Small or distant codes may need more resolution; larger frames cost more time
 and memory. Use a worker for decoding when page responsiveness matters.
 
+### Keep the browser download small
+
+Use `decodeCompact` when bundling an application that needs a small
+JavaScript reader. It takes the same images and options as `decode`.
+Import only the reader you need so your bundler can remove the unused
+recovery paths.
+
+```ts
+import { decodeCompact } from '@forgesworn/qr'
+
+const read = (image: ImageData) => decodeCompact(image)?.text
+```
+
+The compact reader can miss difficult pictures. Use `decode` for the
+full search, including curved-symbol recovery. See the
+[download and accuracy comparison](benchmarks/2026-12-13-m4/README.md).
+
 ### Read an uploaded picture or a screenshot
 
 ```ts
@@ -457,6 +474,7 @@ function toSvg(qr: QrCode, options?: SvgOptions): string
 function drawCanvas(canvas: CanvasLike, qr: QrCode, options?: CanvasOptions): void
 function toTerminal(qr: QrCode, options?: TerminalOptions): string
 function decode(image: ImageLike, options?: DecodeOptions): DecodeResult | undefined
+function decodeCompact(image: ImageLike, options?: DecodeOptions): DecodeResult | undefined
 function createDecoder(): Decoder
 function decodeModules(modules: ArrayLike<number | boolean>, size: number): (Payload & { mirrored: boolean }) | undefined
 class QrCapacityError extends RangeError {}

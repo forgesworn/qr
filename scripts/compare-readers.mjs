@@ -47,6 +47,7 @@ const readers = {
   wasm: image => wasm.decode(image)?.text,
   ...(preview ? { preview: image => preview.decode(image)?.text } : {}),
   typescript: image => js.decode(image)?.text,
+  ...(js.decodeCompact ? { compact: image => js.decodeCompact(image)?.text } : {}),
   zxing: async image => (await modules.reader.readBarcodes(image, opts))[0]?.text,
   jsqr: image => jsqr(image.data, image.width, image.height, { inversionAttempts: 'attemptBoth' })?.data,
   miller: image => readMiller(image),
@@ -69,6 +70,7 @@ const report = {
 // Bundle the consumer's chosen API. Keep optional binaries as separate downloads.
 for (const [name, path, api, asset] of [
   ['typescript', build + '/index.js', 'decode'], ['typescriptEncode', build + '/index.js', 'encode'],
+  ...(js.decodeCompact ? [['compact', build + '/index.js', 'decodeCompact']] : []),
   ['wasm', build + '/wasm.js', 'loadWasm', bytes],
   ['jsqr', 'jsqr', 'default'], ['miller', 'qr/decode.js', 'default'], ['millerEncode', 'qr', 'default'],
   ['zxing', 'zxing-wasm/reader', 'readBarcodes', binaries.reader],

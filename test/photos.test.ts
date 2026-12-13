@@ -15,7 +15,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { isDeepStrictEqual } from 'node:util'
 import jsQRModule from 'jsqr'
 import { describe, expect, it } from 'vitest'
-import { createDecoder, decode } from '../src/index.js'
+import { createDecoder, decode, decodeCompact } from '../src/index.js'
 import { loadWasm } from '../src/wasm.js'
 import { toRgba } from './photo.js'
 import { readPng } from './png.js'
@@ -174,6 +174,15 @@ describe.skipIf(!cached)('photographs', () => {
     if (!results.has(p.id)) results.set(p.id, decode(load(p))?.text)
     return results.get(p.id)
   }
+
+  it('preserves the compact reader’s photograph set without wrong text', () => {
+    for (const photo of manifest.photos) {
+      const actual = decodeCompact(load(photo))
+      if (actual || (photo.typescript && photo.id !== 's2-qrcode-2-high-res-1')) {
+        expect(actual?.text, photo.id).toBe(expected(photo))
+      }
+    }
+  }, 1_800_000)
 
   it('never returns the wrong text', () => {
     const wrong = manifest.photos.filter((p) => {

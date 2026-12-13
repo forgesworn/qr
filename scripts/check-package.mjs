@@ -11,7 +11,7 @@ const scratch = mkdtempSync(join(tmpdir(), 'qr-package-'))
 try {
   const packed = JSON.parse(execFileSync('npm', ['pack', '--json', '--pack-destination', scratch], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }))
   const archive = join(scratch, packed[0].filename)
-  for (const path of ['dist/qr.wasm', 'dist/index.d.ts', 'dist/wasm.d.ts',
+  for (const path of ['dist/qr.wasm', 'dist/compact.js', 'dist/compact.d.ts', 'dist/index.d.ts', 'dist/wasm.d.ts',
     'LICENSE', 'README.md', 'SPEC.md', 'llms.txt', 'llms-full.txt',
     'SECURITY.md', 'THIRD_PARTY_NOTICES.md', 'licenses/RUST-MIT.txt',
     'licenses/COMPILER-BUILTINS.txt', 'licenses/UNICODE-3.0.txt']) {
@@ -22,13 +22,20 @@ try {
   writeFileSync(join(scratch, 'check.mjs'), `
     import { strict as assert } from 'node:assert';
     import { readFile } from 'node:fs/promises';
-    import { encode, decodeModules, createDecoder, QrCapacityError } from '@forgesworn/qr';
+    import { encode, decodeCompact, decodeModules, createDecoder, QrCapacityError } from '@forgesworn/qr';
     import { loadWasm, wasmUrl } from '@forgesworn/qr/wasm';
     const bytes = await readFile(new URL(wasmUrl));
     assert.equal(import.meta.resolve('@forgesworn/qr/qr.wasm'), wasmUrl);
     const wasm = await loadWasm(bytes);
     try {
       const qr = wasm.encode('https://example.com/package');
+      const width = (qr.size + 8) * 4;
+      const data = new Uint8Array(width * width).fill(255);
+      for (let i = 0; i < data.length; i++) {
+        const x = Math.floor(i % width / 4) - 4, y = Math.floor(i / width / 4) - 4;
+        if (x >= 0 && x < qr.size && y >= 0 && y < qr.size && qr.modules[y * qr.size + x]) data[i] = 0;
+      }
+      assert.equal(decodeCompact({ data, width, height: width })?.text, 'https://example.com/package');
       assert.deepEqual(qr, encode('https://example.com/package'));
       const found = wasm.decodeModules(qr.modules, qr.size);
       assert.deepEqual(found, decodeModules(qr.modules, qr.size));

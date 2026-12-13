@@ -115,12 +115,13 @@ export function decodeCounted(image: ImageLike, options: DecodeOptions = {}, wor
     if (intermediate) return intermediate
   }
   if (!budget.shiftGrid || width * height > 512 * 512 || Math.min(width, height) < 40) return undefined
-  return recoverShiftedGrid(luminance, inversion)
+  const retry: Budget = { maps: REDUCED_MAPS, second: 1, here: REDUCED_MAPS, invertedFallback: false, uniform: false, hints: [], curvature: [], meshGrids: [] }
+  return shiftedGrid(luminance, plane => look(plane, inversion, 1, retry, undefined, true))
 }
 
 /** Move the 8-pixel threshold grid by half a block. Replicate the nearest
  * edge pixels so that padding introduces no new light/dark transitions. */
-function recoverShiftedGrid(image: Luminance, inversion: 'both' | 'normal' | 'inverted'): DecodeResult | undefined {
+export function shiftedGrid(image: Luminance, read: (plane: Luminance) => DecodeResult | undefined): DecodeResult | undefined {
   const width = image.width + 8, height = image.height + 8
   const data = new Uint8Array(width * height)
   for (let y = 0; y < height; y++) {
@@ -130,8 +131,7 @@ function recoverShiftedGrid(image: Luminance, inversion: 'both' | 'normal' | 'in
     data.set(image.data.subarray(start, start + image.width), row + 4)
     data.fill(image.data[start + image.width - 1]!, row + width - 4, row + width)
   }
-  const retry: Budget = { maps: REDUCED_MAPS, second: 1, here: REDUCED_MAPS, invertedFallback: false, uniform: false, hints: [], curvature: [], meshGrids: [] }
-  const found = look({ width, height, data }, inversion, 1, retry, undefined, true)
+  const found = read({ width, height, data })
   if (!found) return undefined
   const move = (p: Point) => ({ x: p.x - 4, y: p.y - 4 })
   const { topLeft, topRight, bottomLeft, alignment } = found.location
@@ -272,7 +272,7 @@ function look(luminance: Luminance, inversion: 'both' | 'normal' | 'inverted', f
  * A location in full-picture coordinates. Picture coordinates are continuous,
  * pixel i covering [i, i + 1), so a point x in a picture shrunk by f lies at x * f.
  */
-function where(location: Location, f: number): DecodeResult['location'] {
+export function where(location: Location, f: number): DecodeResult['location'] {
   if (f === 1) {
     return {
       topLeft: location.topLeft,

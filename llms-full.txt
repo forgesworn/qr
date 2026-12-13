@@ -298,6 +298,23 @@ Start with a bounded frame size such as 1280×720 and measure on your devices.
 Small or distant codes may need more resolution; larger frames cost more time
 and memory. Use a worker for decoding when page responsiveness matters.
 
+### Keep the browser download small
+
+Use `decodeCompact` when bundling an application that needs a small
+JavaScript reader. It takes the same images and options as `decode`.
+Import only the reader you need so your bundler can remove the unused
+recovery paths.
+
+```ts
+import { decodeCompact } from '@forgesworn/qr'
+
+const read = (image: ImageData) => decodeCompact(image)?.text
+```
+
+The compact reader can miss difficult pictures. Use `decode` for the
+full search, including curved-symbol recovery. See the
+[download and accuracy comparison](https://github.com/forgesworn/qr/blob/main/benchmarks/2026-12-13-m4/README.md).
+
 ### Read an uploaded picture or a screenshot
 
 ```ts
@@ -464,6 +481,7 @@ function toSvg(qr: QrCode, options?: SvgOptions): string
 function drawCanvas(canvas: CanvasLike, qr: QrCode, options?: CanvasOptions): void
 function toTerminal(qr: QrCode, options?: TerminalOptions): string
 function decode(image: ImageLike, options?: DecodeOptions): DecodeResult | undefined
+function decodeCompact(image: ImageLike, options?: DecodeOptions): DecodeResult | undefined
 function createDecoder(): Decoder
 function decodeModules(modules: ArrayLike<number | boolean>, size: number): (Payload & { mirrored: boolean }) | undefined
 class QrCapacityError extends RangeError {}
@@ -1182,12 +1200,15 @@ camera pipelines can change the ranking.
 | Reader | Exact photos | Wrong photo text | Exact synthetic | False positives |
 |---|---:|---:|---:|---:|
 | ForgeSworn TypeScript and WASM, each | 181 | 0 | 177 | 0 |
+| ForgeSworn compact TypeScript | 180 | 0 | 177 | 0 |
 | ZXing-WASM 3.1.9 | 171 | 1 | 167 | 0 |
 | jsQR 1.4.0 | 155 | 11 | 135 | 0 |
 | Paul Miller’s qr 0.7.2 | 144 | 8 | 142 | 0 |
 | Paul Miller’s qr with unlimited effort and time | 145 | 8 | 147 | 0 |
 
-Paul Miller’s reader is smaller than the full TypeScript decoder.
+The separately bundled `decodeCompact` reader is 16,640 bytes gzipped.
+Paul Miller’s reader is 17,018 bytes and the full TypeScript decoder is
+21,685 bytes. The compact option misses one more curved image.
 For timings, separate encoder comparisons, optional WASM downloads and
 missed cases see the [M4 report](https://github.com/forgesworn/qr/blob/main/benchmarks/2026-12-13-m4/README.md).
 
@@ -2097,6 +2118,38 @@ pipeline:
     finders of a ranked triple. See step 24 below.
 25. Shifted thresholds. On a small picture with a plausible full-size
     candidate, retry once with the threshold grid shifted by half a block.
+
+### Compact TypeScript reader
+
+`decodeCompact(image, options?)` has the same input validation, polarity
+options, return type and pixel coordinate system as `decode`. It makes a
+shorter search so a tree-shaking bundler can omit most deferred recovery
+code. Applications opt into this API separately. It may miss a readable
+image or return a different symbol on a frame containing several codes.
+
+In each pass try the requested polarities and finder tolerances in
+ordinary order. Use the first two ranked triples per tolerance. If the
+estimated size gives maps, also try four modules smaller and four larger,
+in that order. Sample through each map at module centres, clipped as in
+step 7. Try straight and transposed reads. The original-size first pass
+has up to 144 maps. Every later pass has up to 30 and requires step 9's
+two-copy format agreement. Each pass may refine up to four size-compatible
+candidates with agreement, in step 8 order, under that pass's format rule.
+Always check version, error correction and payload as in the full decoder.
+
+After the ordinary pass fails, try these in order, stopping on success.
+
+1. Half resolution when each dimension is at least 42 pixels.
+2. Invert the full luminance and search the normal polarity only when
+   inverted reads were requested or allowed. Report the read as inverted.
+3. Step 23's contrast-only thresholds if any pixel changes side.
+4. Step 22's fourfold enlargement if any original triple tried has a mean
+   pitch at most 2.5 pixels and the input has at most 262,144 pixels.
+5. Step 25's shifted grid if the original pass retained a candidate and
+   the input meets step 25's dimension and area limits.
+
+There are no other retries. Scale locations back to the input after
+resizing and remove the four-pixel offset after shifting.
 
 ### Optional live preview in Rust and WebAssembly
 

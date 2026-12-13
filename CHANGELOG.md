@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add `decodeCompact`, a smaller tree-shaken TypeScript reader with the
+  same inputs and result fields and a shorter recovery search.
 - Retry a small, plausible QR symbol on a shifted threshold grid after
   other searches fail. The shared picture tests now require the extra
   photograph and a seeded mirrored recovery in all ports.
