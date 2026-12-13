@@ -129,6 +129,7 @@ private class Overflow(val ranked: List<Array<Finder>>, val inverted: Boolean)
 private class Budget(var maps: Int, var second: Int, var here: Int, var invertedFallback: Boolean = false, var uniform: Boolean = false) {
     var lowResolution = false
     var intermediateReduction = false
+    var shiftGrid = false
     /** The original picture's full-size block levels, from its first ordinary search. */
     var blocks: BlockLevels? = null
     val hints = ArrayList<VersionHint>(4)
@@ -251,9 +252,35 @@ private fun decodeLuminance(luminance: Luminance, inversion: Inversion, work: Wo
     if (lowResolution != null) return lowResolution
     val contrast = recoverContrastThresholds(luminance, budget, inversion)
     if (contrast != null) return contrast
-    if (!budget.intermediateReduction || minOf(luminance.width, luminance.height) < MIN_REDUCED * INTERMEDIATE_REDUCTION) return null
+    val shorter = minOf(luminance.width, luminance.height)
+    if (budget.intermediateReduction && shorter >= MIN_REDUCED * INTERMEDIATE_REDUCTION) {
+        val retry = Budget(REDUCED_MAPS, 1, REDUCED_MAPS)
+        val intermediate = look(shrink(luminance, INTERMEDIATE_REDUCTION), inversion, INTERMEDIATE_REDUCTION, retry, null)
+        if (intermediate != null) return intermediate
+    }
+    if (!budget.shiftGrid || luminance.width * luminance.height > 512 * 512 || shorter < 40) return null
+    return recoverShiftedGrid(luminance, inversion)
+}
+
+/** Shift the threshold grid by half a block without adding contrast at the edges. */
+private fun recoverShiftedGrid(image: Luminance, inversion: Inversion): DecodeResult? {
+    val width = image.width + 8
+    val height = image.height + 8
+    val data = ByteArray(width * height)
+    for (y in 0 until height) {
+        val start = (y - 4).coerceIn(0, image.height - 1) * image.width
+        val row = y * width
+        data.fill(image.data[start], row, row + 4)
+        image.data.copyInto(data, row + 4, start, start + image.width)
+        data.fill(image.data[start + image.width - 1], row + width - 4, row + width)
+    }
     val retry = Budget(REDUCED_MAPS, 1, REDUCED_MAPS)
-    return look(shrink(luminance, INTERMEDIATE_REDUCTION), inversion, INTERMEDIATE_REDUCTION, retry, null)
+    val found = look(Luminance(data, width, height), inversion, 1, retry, null, true) ?: return null
+    fun shift(p: Point) = Point(p.x - 4, p.y - 4)
+    val old = found.location ?: return null
+    val location = QrLocation(shift(old.topLeft), shift(old.topRight), shift(old.bottomLeft), old.alignment?.let { shift(it) })
+    return DecodeResult(found.text, found.bytes, found.version, found.ecc, found.mask, found.eci, found.corrected,
+        found.mirrored, found.inverted, location, found.structuredAppend, found.fnc1)
 }
 
 /**
@@ -292,6 +319,7 @@ private fun look(luminance: Luminance, inversion: Inversion, f: Int, budget: Bud
         if (found != null) return found
     }
     // Nothing read: look again at the few maps whose format copies agreed.
+    if (f == 1 && !strict && candidates.isNotEmpty()) budget.shiftGrid = true
     if (candidates.isEmpty() || budget.second == 0) return null
     for (candidate in candidates) {
         if (budget.second == 0) break

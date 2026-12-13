@@ -39,7 +39,7 @@ export function verifyStage(directory) {
     assert.equal(metadata.name, packageName); assert.equal(metadata.version, receipt.version)
     assert.equal(Object.keys(metadata.dependencies ?? {}).length, 0)
   }
-  assert.deepEqual(config.exports, { '.': './src/index.ts', './wasm': './src/wasm.ts' })
+  assert.deepEqual(config.exports, { '.': './src/index.ts', './wasm': './src/wasm.ts', './video': './src/video.ts' })
   assert.equal(pkg.type, 'module')
   const manifest = json(join(directory, 'src/wasm-manifest.json'))
   const wasm = readFileSync(join(directory, 'src/qr.bin'))
@@ -48,6 +48,13 @@ export function verifyStage(directory) {
   assert.equal(sha256(wasm), manifest.sha256)
   assert.equal(manifest.sha256, receipt.wasmSha256)
   assert.equal(manifest.sourceSha256, receipt.wasmSourceSha256)
+  const video = json(join(directory, 'src/video-manifest.json'))
+  const pixels = readFileSync(join(directory, 'src/video.bin'))
+  assert.equal(video.abi, 1)
+  assert.equal(pixels.length, video.bytes)
+  assert.equal(sha256(pixels), video.sha256)
+  assert.equal(video.sha256, receipt.videoSha256)
+  assert.equal(video.sourceSha256, receipt.videoSourceSha256)
   return receipt
 }
 
@@ -68,6 +75,8 @@ export async function prepare(root, destination) {
   assert.equal(manifest.sourceSha256, sourceHash(), 'Bundled WASM source identity is stale')
   assert.equal(manifest.sha256, sha256(wasm), 'Bundled WASM hash mismatch')
   assert.equal(manifest.bytes, wasm.length, 'Bundled WASM size mismatch')
+  const { verifyVideo } = await import(pathToFileURL(join(root, 'scripts/video-wasm.mjs')).href)
+  const video = verifyVideo()
   if (existsSync(destination)) {
     assert(lstatSync(destination).isDirectory() && !lstatSync(destination).isSymbolicLink(), 'Destination must be a real directory')
     assert.equal(readdirSync(destination).length, 0, 'Refusing to overwrite a nonempty destination')
@@ -85,23 +94,27 @@ export async function prepare(root, destination) {
     mkdirSync(dirname(join(destination, name)), { recursive: true })
     copyFileSync(source, join(destination, name))
   }
-  // Deno rewrites import names inside .wasm files during publication. Keep this
-  // caller-instantiated binary opaque and change only the staged asset URL.
-  copyFileSync(join(root, 'wasm/qr.wasm'), join(destination, 'src/qr.bin'))
-  const adapter = join(destination, 'src/wasm.ts')
-  const adapterSource = readFileSync(adapter, 'utf8')
-  assert.equal(adapterSource.split("new URL('./qr.wasm', import.meta.url)").length, 2)
-  writeFileSync(adapter, adapterSource.replace("new URL('./qr.wasm', import.meta.url)", "new URL('./qr.bin', import.meta.url)"))
-  copyFileSync(join(root, 'wasm/manifest.json'), join(destination, 'src/wasm-manifest.json'))
+  // The publisher rewrites imports inside .wasm files. Preserve each
+  // caller-instantiated binary as opaque bytes and adjust its staged URL.
+  for (const [name, entry, manifestName] of [['qr', 'wasm', 'manifest'], ['video', 'video', 'video-manifest']]) {
+    copyFileSync(join(root, 'wasm', name + '.wasm'), join(destination, 'src', name + '.bin'))
+    const adapter = join(destination, 'src', entry + '.ts')
+    const adapterSource = readFileSync(adapter, 'utf8')
+    const original = `new URL('./${name}.wasm', import.meta.url)`
+    assert.equal(adapterSource.split(original).length, 2)
+    writeFileSync(adapter, adapterSource.replace(original, `new URL('./${name}.bin', import.meta.url)`))
+    copyFileSync(join(root, 'wasm', manifestName + '.json'), join(destination, 'src', entry + '-manifest.json'))
+  }
   // Keep ESM metadata; publish with --sloppy-imports to resolve NodeNext .js
   // specifiers to .ts. No build hooks or development dependencies are copied.
   writeFileSync(join(destination, 'package.json'), serialise({ name: pkg.name, version: release.version, type: 'module', license: pkg.license }))
   writeFileSync(join(destination, 'jsr.json'), serialise({ name: pkg.name, version: release.version, license: pkg.license,
-    exports: { '.': './src/index.ts', './wasm': './src/wasm.ts' },
-    publish: { include: [...copied, 'src/qr.bin', 'src/wasm-manifest.json', 'package.json', 'jsr.json'].sort() },
+    exports: { '.': './src/index.ts', './wasm': './src/wasm.ts', './video': './src/video.ts' },
+    publish: { include: [...copied, 'src/video.bin', 'src/video-manifest.json', 'src/qr.bin', 'src/wasm-manifest.json', 'package.json', 'jsr.json'].sort() },
   }))
   const receipt = { name: pkg.name, version: release.version, sourceVersion: release.sourceVersion, wasmSha256: manifest.sha256,
-    wasmSourceSha256: manifest.sourceSha256, files: Object.fromEntries(filesUnder(destination).map(name => [name, sha256(readFileSync(join(destination, name)))])) }
+    wasmSourceSha256: manifest.sourceSha256, videoSha256: video.sha256, videoSourceSha256: video.sourceSha256,
+    files: Object.fromEntries(filesUnder(destination).map(name => [name, sha256(readFileSync(join(destination, name)))])) }
   writeFileSync(join(destination, '.stage-manifest.json'), serialise(receipt))
   verifyStage(destination)
   return receipt
@@ -113,7 +126,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   const destination = values.out ? resolve(values.out) : mkdtempSync(join(tmpdir(), 'qr-jsr-'))
   try {
     const receipt = await prepare(root, destination)
-    console.log(JSON.stringify({ stage: destination, name: receipt.name, version: receipt.version, wasmSha256: receipt.wasmSha256,
+    console.log(JSON.stringify({ stage: destination, name: receipt.name, version: receipt.version, wasmSha256: receipt.wasmSha256, videoSha256: receipt.videoSha256,
       manifestSha256: sha256(readFileSync(join(destination, '.stage-manifest.json'))) }, null, 2))
   } catch (error) {
     if (!values.out) rmSync(destination, { recursive: true, force: true })

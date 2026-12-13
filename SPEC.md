@@ -415,6 +415,165 @@ pipeline:
 24. Intermediate reduction: after earlier paths fail, retry at one third
     resolution when an earlier reduced search repeatedly saw all three
     finders of a ranked triple. See step 24 below.
+25. Shifted thresholds. On a small picture with a plausible full-size
+    candidate, retry once with the threshold grid shifted by half a block.
+
+### Compact TypeScript reader
+
+`decodeCompact(image, options?)` has the same input validation, polarity
+options, return type and pixel coordinate system as `decode`. It makes a
+shorter search so a tree-shaking bundler can omit most deferred recovery
+code. Applications opt into this API separately. It may miss a readable
+image or return a different symbol on a frame containing several codes.
+
+In each pass try the requested polarities and finder tolerances in
+ordinary order. Use the first two ranked triples per tolerance. If the
+estimated size gives maps, also try four modules smaller and four larger,
+in that order. Sample through each map at module centres, clipped as in
+step 7. Try straight and transposed reads. The original-size first pass
+has up to 144 maps. Every later pass has up to 30 and requires step 9's
+two-copy format agreement. Each pass may refine up to four size-compatible
+candidates with agreement, in step 8 order, under that pass's format rule.
+Always check version, error correction and payload as in the full decoder.
+
+After the ordinary pass fails, try these in order, stopping on success.
+
+1. Half resolution when each dimension is at least 42 pixels.
+2. Invert the full luminance and search the normal polarity only when
+   inverted reads were requested or allowed. Report the read as inverted.
+3. Step 23's contrast-only thresholds if any pixel changes side.
+4. Step 22's fourfold enlargement if any original triple tried has a mean
+   pitch at most 2.5 pixels and the input has at most 262,144 pixels.
+5. Step 25's shifted grid if the original pass retained a candidate and
+   the input meets step 25's dimension and area limits.
+
+There are no other retries. Scale locations back to the input after
+resizing and remove the four-pixel offset after shifting.
+
+### Optional live preview in Rust and WebAssembly
+
+`decode::decode_preview` and the instance returned by
+`loadWasm(bytes, { search: 'preview' })` can skip frames that look
+like broadband interference. The setting applies to that instance's
+picture reads, including its tracking sessions. It does not change grid
+decoding. The ordinary decoder has this filter switched off. A small
+symbol in random static can be missed by the filter.
+
+After converting the visible pixels to luminance, run the filter only
+when both dimensions are at least 128. If any of these tests asks for
+the ordinary search, stop filtering and process the image as usual.
+
+1. Use 8 by 8 tiles starting at (1, 1) and stepping by eight on each axis,
+   clamping the last origin to the dimension minus eight. Every tile must
+   contain pixels in all four equal luminance bands, or use the ordinary
+   search. Count the differences in most significant bit between each
+   pixel and its neighbours immediately above and to the left. Use the
+   ordinary search if any three by three group of tiles has fewer than
+   490 or more than 662 differences, out of 1,152 comparisons.
+2. Protect small finders in either polarity. At every position that fits
+   a seven-pixel square, test the high bits against a finder whose width
+   and height are independently seven or eight, with the outer two rings
+   one pixel thick and the centre filling the rest. Compare the common
+   prefix of each template first (seven pixels on row zero, six on row
+   one and five on each of rows two to four). Require at most six
+   differences here and at most seven over the first five complete rows.
+   Discard templates extending outside the picture.
+3. Use the ordinary search for any fit with at most five differences in
+   total. Count a weaker fit at a position once if it has at most seven
+   differences plus two for each dimension of length eight. Keep at most
+   16 positions. Use the ordinary search on overflow or when two such
+   positions are within 204 pixels of each other on both axes.
+
+Otherwise return no reading. The filter costs linear time and three
+tile rows of counts. It spends no finder or map allowance. The optional
+WASM export `read_preview` uses the same arguments and handle rules as
+`read_picture`. A loader asked to filter with an older binary lacking
+this export reports a range error.
+
+### Bounded live search in Rust and WebAssembly
+
+`decode::decode_fast` and `loadWasm(bytes, { search: 'fast' })` trade some
+recovery for shorter video frame processing. Apply the preview filter
+above. Where it would start the ordinary search, do the following instead.
+
+1. Sample luminance in row-major order from index zero with stride
+   `floor(pixelCount / 6144) | 1` (bitwise OR). Build a 256-bin histogram.
+   Among splits after each occupied bin that leave both groups non-empty,
+   maximise the product of the two group counts and the squared difference
+   of their means. Keep the first maximum. Try inverted first if the lower
+   group contains a majority, otherwise normal first. Always honour a
+   requested single polarity.
+2. If fewer than 6% of samples lie strictly within 20% of the means'
+   separation of their midpoint, use the midpoint as the threshold across
+   the picture. Otherwise use the ordinary thresholds. A constant sample
+   uses the ordinary thresholds and normal first. Return no reading when
+   all binary rows have identical horizontal edge positions, allowing
+   colours to swap.
+3. For each polarity try the ordinary two finder tolerances. Use only the
+   highest-ranked triple at each tolerance. Try its estimated size if it
+   produces maps. Also try four modules smaller and four larger when using
+   ordinary thresholds or when any finder estimates at most 2.5 pixels per
+   module. Read each map straight then mirrored. For the midpoint threshold
+   require agreement of both format copies as for reduced pictures.
+4. If no map reads, give up to the first two retained candidates the
+   ordinary second look, enforcing the same format rule. There are no
+   further retries. Each invocation uses at most 72 maps (two polarities,
+   two tolerances, three sizes, six maps) and two second looks. A tracking
+   session can invoke the search on both a crop and the whole frame.
+
+The optional WASM export `read_fast` takes the same arguments and returns
+the same kind of handle as `read_picture`. The loader accepts `'full'`
+(the default), `'preview'` or `'fast'` for `search`. An unknown search
+or a missing requested export raises a range error. The choice applies
+to picture reads and tracking sessions only.
+
+### Small video reader
+
+The separate `@forgesworn/qr/video` entry exports `videoUrl` and
+`loadVideoReader(bytes)`. The URL resolves relative to the adapter. Pass
+an ArrayBuffer or Uint8Array containing the matching trusted WebAssembly
+pixel module. Loading performs no I/O. Each resolved reader owns its
+memory. `reset()` replaces its workspace with a fresh instance. Returned
+results survive subsequent calls and resets.
+
+The synchronous `decode(image, options?)` uses the ordinary image layout,
+stride and polarity validation. It returns the same result fields in
+input coordinates or undefined. Each call searches independently. Reserve
+one 65,536-byte page, two bytes per visible pixel rounded up together to
+eight-byte alignment, 16 bytes per rounded-up 8 by 8 tile and four bytes
+per visible pixel for edges. Throw RangeError before allocation if the sum
+exceeds 2,147,483,647. Pack visible pixels without padding, convert RGBA
+to luminance as usual and reuse this space for the planes and tables.
+
+Use the bounded live search above with the following changes.
+
+1. Replace the preview filter with the following check during the histogram
+   pass. Count samples after index zero whose high bit differs from the
+   pixel immediately before them in the flattened picture. Test for static
+   if this count exceeds 3/8 of the sample count, more than 10% of samples
+   lie in step 2's midpoint band and both dimensions are at least 128.
+   In 16 by 16 windows starting at (1, 1), stepping by eight and clamping
+   origins to the dimension minus 16, count changes of high bit from the
+   left and upper neighbours. Keep the frame if any count is outside
+   196–316 inclusive. Also keep it if any 7 by 7 high-bit patch matches a
+   one-pixel-per-module finder in either polarity with at most five
+   differences. Otherwise return no reading. A frame kept by these tests
+   uses the ordinary row step. All other frames use at least a two-row
+   step, omitting even-numbered rows from horizontal edge searches when
+   height is below 400.
+2. For either dimension under 40 use the sampled midpoint even without
+   a histogram gap. If the sample is constant, reject a uniform frame,
+   use 127.5 on a narrow frame and use local thresholds otherwise.
+   Only the separated classes of step 2 above count as a global split
+   for the search rules.
+3. Require two-copy agreement for direct reads at every threshold. After
+   trying all maps of a size, move straight to refinement if any candidate
+   with matching format copies and compatible version was retained.
+   As in the bounded live search, refine at most two and require two-copy
+   agreement on the refined read for a global split.
+
+This optional search can miss readable pictures, including small codes
+amid interference. It never changes the default decoder or grid reads.
 
 ### Reusable camera decoder
 
@@ -1578,6 +1737,24 @@ counters. The retry searches only the threefold reduction of the original
 luminance. Earlier results retain priority and the normal version,
 Reed–Solomon, zero-data and segment validation still applies.
 
+### 25. Shift the threshold grid by four pixels
+
+An ordinary full-size search at step 7 can retain a candidate for step 8
+when the two format copies agree. If it did, and steps 1 to 24 all failed,
+try the following once. Each dimension must be at least 40 pixels and the
+original picture must contain at most 262,144 pixels. Candidates found only
+on reduced, re-thresholded or enlarged images do not qualify.
+
+Add four pixels to each of the four edges of the original luminance image.
+Copy the closest source pixel, including at the corners. This puts the
+boundaries of the 8 by 8 threshold blocks halfway between their previous
+positions. Apply the ordinary threshold and full-size search to this image,
+with the caller's polarity setting and the strict two-copy format gate of
+step 9. Give it 30 maps and one ordinary second look across both polarities.
+Do not run any other recovery on this image. All other symbol checks still
+apply. Subtract four from both coordinates of every reported finder and
+alignment point. This returns locations in the input picture.
+
 ### Bounded work
 
 The search's work grows about in step with the picture's pixels, whatever
@@ -1706,6 +1883,9 @@ among them.
   the original pixels and runs one strict reduced search. Its separate
   allowance of 30 maps, one second look and 718,750 alignment probes is
   outside the legacy Work counters.
+- Step 25 can search one additional image of size
+  `(width + 8) × (height + 8)`. Its 30 maps, one second look and 718,750
+  alignment probes are separate from the legacy Work counters.
 
 When the global or current per-look map allowance is exhausted, that search
 stops before further finder, triple or location work. A successful final map
@@ -1964,7 +2144,21 @@ in bytes. It returns one result after finding the same checksum-valid symbol
 on two distinct scan lines. The decoder searches in both directions along
 horizontal, vertical and tilted lines. The wider search samples more rows and
 columns with edge sharpening and a threshold based on the line's histogram.
-Invalid buffer geometry and frames with no confirmed reading return `None`.
+When both dimensions are at least 59 pixels, the reader also tries the two
+45-degree diagonals through five offsets. A failed sharpened line with 30
+to `floor(length / 4)` runs can be retried with thresholds one eighth of
+the trimmed range either side of the midpoint, then without sharpening at
+one eighth below the upper level. A single sighting on such a line can
+trigger checks two pixels to either side. No two attempts on the same line
+count as independent sightings. Invalid buffer geometry and frames with no
+confirmed reading return `None`.
+
+A `retail::Scanner` reuses working buffers across frames. With unchanged
+dimensions it first resamples the two previously successful lines with
+their original settings and the current stride. Both must agree on the
+current frame. On failure the ordinary search runs on that frame from
+scratch. Invalid inputs, missed frames and `reset()` discard the hint.
+A reset also releases the working buffers.
 
 The reader implements EAN-13, EAN-8, UPC-A and UPC-E from [GS1 General
 Specifications, section 5.2](https://ref.gs1.org/standards/genspecs/).

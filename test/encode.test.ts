@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { encode, isDark, type Mode, QrCapacityError, type Segment, toSvg } from '../src/index.js'
 import { ALPHANUMERIC, COUNT_BITS, countBand, utf8 } from '../src/encode.js'
 import { readSymbol } from '../src/symbol.js'
@@ -102,8 +102,15 @@ describe('encode', () => {
   })
 
   it('encodes UTF-8 as TextEncoder does, lone surrogates included', () => {
-    for (const text of ['', 'abc', 'café', '☕', '😀', 'a\ud800b', '\udc00', '\ud83d']) {
-      expect([...utf8(text)]).toEqual([...new TextEncoder().encode(text)])
+    const encoder = new TextEncoder()
+    const inputs = ['', 'abc', 'café', '☕', '😀', 'a\ud800b', '\udc00', '\ud83d']
+    const expected = inputs.map(text => encoder.encode(text))
+    expect(inputs.map(utf8)).toEqual(expected)
+    try {
+      vi.stubGlobal('TextEncoder', undefined)
+      expect(inputs.map(utf8)).toEqual(expected)
+    } finally {
+      vi.unstubAllGlobals()
     }
   })
 })
@@ -217,13 +224,15 @@ describe('mixed segments', () => {
   function fewestBits(text: string, band: 0 | 1 | 2): number {
     const cs = chars(text)
     if (cs.length === 0) return 4 + COUNT_BITS.byte[band]
+    const encoder = new TextEncoder()
+    const lengths = cs.map(c => encoder.encode(c).length)
     const best = [0]
     for (let j = 1; j <= cs.length; j++) {
       best[j] = Infinity
       for (const mode of MODE_ORDER) {
         let bytes = 0
         for (let i = j - 1; i >= 0 && allowed(cs[i]!).includes(mode); i--) {
-          bytes += utf8(cs[i]!).length
+          bytes += lengths[i]!
           const count = mode === 'byte' ? bytes : j - i
           best[j] = Math.min(best[j]!, best[i]! + 4 + COUNT_BITS[mode][band] + dataBits(mode, count))
         }

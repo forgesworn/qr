@@ -24,6 +24,36 @@ camera permissions determine its wider privacy behaviour.
 
 ### Photograph comparison
 
+#### Current source on Apple M4 Max
+
+These results use the same 184 labelled photographs, 192 distorted QR
+images from an independent generator and 64 pictures without codes.
+The development sets help tune the readers. Different collections and
+camera pipelines can change the ranking.
+
+| Reader | Exact photos | Wrong photo text | Exact synthetic | False positives |
+|---|---:|---:|---:|---:|
+| ForgeSworn TypeScript and WASM, each | 181 | 0 | 177 | 0 |
+| ForgeSworn compact TypeScript | 180 | 0 | 177 | 0 |
+| ForgeSworn video | 174 | 0 | 174 | 0 |
+| ForgeSworn WASM fast | 174 | 0 | 172 | 0 |
+| ZXing-WASM 3.1.9 | 171 | 1 | 167 | 0 |
+| jsQR 1.4.0 | 155 | 11 | 135 | 0 |
+| Paul Miller’s qr 0.7.2 | 144 | 8 | 142 | 0 |
+| Paul Miller’s qr with unlimited effort and time | 145 | 8 | 147 | 0 |
+
+The separately bundled `decodeCompact` reader is 16,520 bytes gzipped.
+Paul Miller’s reader is 17,018 bytes and the full TypeScript decoder is
+21,418 bytes. The compact option misses one more curved image.
+The video entry uses 16,900 bytes including the compressed pixel module.
+It led the three competitors on median and p95 scan times across the
+tested Node and Chrome workloads. Its 118-byte advantage over Miller’s
+reader depends on the bundler and compression settings.
+For timings, separate encoder comparisons, optional WASM downloads and
+missed cases see the [M4 report](../benchmarks/2026-12-13-m4/UPDATE.md).
+
+#### Version 0.3.15
+
 ForgeSworn QR 0.3.15 and ZXing-WASM 3.1.7 read the same 184 greyscale
 reference photographs. The comparison checks the exact labelled text.
 

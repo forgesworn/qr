@@ -30,7 +30,8 @@ while (!native || !compatibility) {
   await new Promise(resolve => setTimeout(resolve, 30_000))
 }
 assert.equal(native.manifest['/src/qr.bin'].checksum, 'sha256-' + receipt.wasmSha256)
-assert.deepEqual(native.exports, { '.': './src/index.ts', './wasm': './src/wasm.ts' })
+assert.equal(native.manifest['/src/video.bin'].checksum, 'sha256-' + receipt.videoSha256)
+assert.deepEqual(native.exports, { '.': './src/index.ts', './wasm': './src/wasm.ts', './video': './src/video.ts' })
 const packageMetadata = await json(`${base}/meta.json`)
 assert.equal(packageMetadata.githubRepository.owner.toLowerCase(), 'forgesworn')
 assert.equal(packageMetadata.githubRepository.name, 'qr')
@@ -50,7 +51,7 @@ try {
   writeFileSync(path, archive)
   execFileSync(process.execPath, [fileURLToPath(new URL('./check-jsr.mjs', import.meta.url)), '--stage', stage,
     '--published', '--compat-archive', path], { stdio: 'inherit', timeout: 240_000 })
-  console.log(JSON.stringify({ name: receipt.name, version, wasmSha256: receipt.wasmSha256,
+  console.log(JSON.stringify({ name: receipt.name, version, wasmSha256: receipt.wasmSha256, videoSha256: receipt.videoSha256,
     npmArchiveSha256: createHash('sha256').update(archive).digest('hex'),
     nativeConsumer: true, npmCompatibilityConsumer: true, provenanceRekorLogId: provenance.rekorLogId }))
 } finally { rmSync(scratch, { recursive: true, force: true }) }

@@ -85,7 +85,7 @@ must match everywhere.
 ### `frames`
 
 Pictures, 8-bit greyscale PNG, named by `file` relative to this directory:
-the 48 synthetic photographs of `decode-frames/`, then fifty-three in `conformance/`
+the 48 synthetic photographs of `decode-frames/`, then fifty-four in `conformance/`
 made for the paths those do not reach (blank, a gradient, noise, finder
 patterns with no code, a picture under 40 pixels a side, a close-up read
 only at reduced size, the same refused there by the format gate, a bent
@@ -104,7 +104,12 @@ rediscoveries on existing refinement grids, two reads of a selected grid's
 own mesh, five terminal quadratic-mesh reads, five low-resolution
 enlargements, three faint codes, a faint decoy and a faint code with a
 spoiled format copy on flat paper for contrast-only thresholds, and two
-grainy mirrored codes read at the intermediate reduction).
+grainy mirrored codes read at the intermediate reduction, plus one read
+after moving the threshold grid).
+
+The `shifted-grid` conformance image is a seeded, mirrored QR symbol under
+perspective and uneven lighting. It checks recovery with shifted thresholds
+and the conversion of all four locations back to input coordinates.
 
 `intermediate-reduction-normal.png` and `intermediate-reduction-inverted.png`
 exercise step 24 in both polarities. Both miss through step 23. Their recorded

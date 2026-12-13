@@ -117,9 +117,6 @@ function finderRatioScalars(c0: number, c1: number, c2: number, c3: number, c4: 
   )
 }
 
-const centreFromEnd = (counts: readonly number[], end: number): number =>
-  end - counts[4]! - counts[3]! - counts[2]! / 2
-
 /**
  * Counts the five runs through (x, y) along direction (dx, dy), starting in
  * the dark centre, and returns the centre along that line, or NaN.
@@ -221,7 +218,7 @@ function crossRuns(image: BitImage, x: number, y: number, dx: number, dy: number
  * is how far a run may stray from its share, in modules; a blurred light
  * ring needs more than the default half module.
  */
-export function findFinders(image: BitImage, tolerance = 0.5, work?: Work, edges: Edges = edgesOf(image)): Finder[] {
+export function findFinders(image: BitImage, tolerance = 0.5, work?: Work, edges: Edges = edgesOf(image), minStep = 1): Finder[] {
   const { width, height } = image
   const found: { x: number; y: number; moduleSize: number; count: number }[] = []
   // Candidates filed by 16-pixel cell, so merging compares only nearby ones
@@ -238,10 +235,7 @@ export function findFinders(image: BitImage, tolerance = 0.5, work?: Work, edges
     else cells.set(key, [i])
     return key
   }
-  const consider = (counts: readonly number[], y: number, end: number) => {
-    const total = counts[0]! + counts[1]! + counts[2]! + counts[3]! + counts[4]!
-    let cx = centreFromEnd(counts, end)
-    const maxCount = counts[2]!
+  const consider = (cx: number, y: number, maxCount: number, total: number) => {
     const dy = crossCheck(image, Math.floor(cx), y, 0, 1, maxCount, total, tolerance, work)
     if (Number.isNaN(dy)) return false
     const cy = y + dy
@@ -288,8 +282,7 @@ export function findFinders(image: BitImage, tolerance = 0.5, work?: Work, edges
   }
 
   const data = image.data
-  const skip = Math.max(1, Math.min(3, Math.floor(height / 200)))
-  const counts = [0, 0, 0, 0, 0]
+  const skip = Math.max(minStep, Math.min(3, Math.floor(height / 200)))
   for (let y = skip - 1; y < height; y += skip) {
     const changes = edges.row(y)
     // Each eligible window ends at a dark run. After a successful match,
@@ -305,12 +298,8 @@ export function findFinders(image: BitImage, tolerance = 0.5, work?: Work, edges
       const end = k < changes.length ? changes[k]! : width
       const c0 = b - a, c1 = c - b, c2 = d - c, c3 = e - d, c4 = end - e
       if (finderRatioScalars(c0, c1, c2, c3, c4, tolerance)) {
-        counts[0] = c0
-        counts[1] = c1
-        counts[2] = c2
-        counts[3] = c3
-        counts[4] = c4
-        k += consider(counts, y, end) ? 6 : 2
+        // d ends the central dark run. The five runs span [a, end).
+        k += consider(d - c2 / 2, y, c2, end - a) ? 6 : 2
       } else k += 2
     }
   }
@@ -326,13 +315,13 @@ export function findFinders(image: BitImage, tolerance = 0.5, work?: Work, edges
  */
 export function finderTriples(image: BitImage, finders: readonly Finder[]): [Finder, Finder, Finder][] {
   const pool = finders.slice(0, 12)
-  const legs = new Map<number, number>()
+  const legs: number[] = []
   const modulesBetween = (i: number, j: number): number => {
     const key = Math.min(i, j) * 12 + Math.max(i, j)
-    let n = legs.get(key)
+    let n = legs[key]
     if (n === undefined) {
       n = distance(pool[i]!, pool[j]!) / runModuleSize(image, pool[i]!, pool[j]!)
-      legs.set(key, n)
+      legs[key] = n
     }
     return n
   }
@@ -343,8 +332,8 @@ export function finderTriples(image: BitImage, finders: readonly Finder[]): [Fin
         const a = pool[i]!
         const b = pool[j]!
         const c = pool[k]!
-        const sizes = [a.moduleSize, b.moduleSize, c.moduleSize]
-        if (Math.max(...sizes) > 3 * Math.min(...sizes)) continue
+        const sa = a.moduleSize, sb = b.moduleSize, sc = c.moduleSize
+        if (Math.max(sa, sb, sc) > 3 * Math.min(sa, sb, sc)) continue
         const ab = distance(a, b)
         const bc = distance(b, c)
         const ca = distance(c, a)
@@ -352,10 +341,6 @@ export function finderTriples(image: BitImage, finders: readonly Finder[]): [Fin
         let [t, m, n] = [k, i, j]
         if (bc >= ab && bc >= ca) [t, m, n] = [i, j, k]
         else if (ca >= ab) [t, m, n] = [j, k, i]
-        const one = modulesBetween(t, m)
-        const other = modulesBetween(t, n)
-        // The nearest finders in any symbol are 14 modules apart.
-        if (!(Math.min(one, other) >= 10)) continue
         const topLeft = pool[t]!
         let p = pool[m]!
         let q = pool[n]!
@@ -364,8 +349,14 @@ export function finderTriples(image: BitImage, finders: readonly Finder[]): [Fin
         const vx = q.x - topLeft.x
         const vy = q.y - topLeft.y
         const cos = Math.abs(ux * vx + uy * vy) / length(ux, uy) / length(vx, vy)
+        // Reject an implausible angle before walking either leg.
+        if (cos > 0.5) continue
+        const one = modulesBetween(t, m)
+        const other = modulesBetween(t, n)
+        // The nearest finders in any symbol are 14 modules apart.
+        if (!(Math.min(one, other) >= 10)) continue
         const mismatch = Math.abs(one - other) / Math.max(one, other)
-        if (cos > 0.5 || mismatch > 0.25) continue
+        if (mismatch > 0.25) continue
         // In picture coordinates (y down) top-right x bottom-left is positive.
         if (ux * vy - uy * vx < 0) [p, q] = [q, p]
         triples.push({ score: cos + mismatch - 0.01 * Math.min(a.count + b.count + c.count, 15), triple: [topLeft, p, q] })
@@ -624,6 +615,9 @@ function quadMatrix(from: readonly Point[], to: readonly Point[]): number[] {
 /** The map of a matrix quadMatrix() gives. */
 function projective(m: readonly number[]): (x: number, y: number) => Point {
   return (x, y) => {
+    // Project the centre of the module.
+    x += 0.5
+    y += 0.5
     const w = m[6]! * x + m[7]! * y + m[8]!
     return { x: (m[0]! * x + m[1]! * y + m[2]!) / w, y: (m[3]! * x + m[4]! * y + m[5]!) / w }
   }
@@ -798,8 +792,7 @@ function locateImpl(image: BitImage, triple: readonly [Finder, Finder, Finder], 
       [{ x: 3.5, y: 3.5 }, { x: far, y: 3.5 }, alignment ? { x: size - 6.5, y: size - 6.5 } : { x: far, y: far }, { x: 3.5, y: far }],
       [topLeft, topRight, alignment ?? corner, bottomLeft],
     )
-    const project = projective(matrix)
-    return { topLeft, topRight, bottomLeft, alignment, size, project: (x, y) => project(x + 0.5, y + 0.5), matrix }
+    return { topLeft, topRight, bottomLeft, alignment, size, project: projective(matrix), matrix }
   }
   return [...alignments.map((a) => map(a, corner)), ...corners.map((c) => map(undefined, c))]
 }

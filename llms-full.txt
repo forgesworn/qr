@@ -1,4 +1,4 @@
-# @forgesworn/qr 0.3.17
+# @forgesworn/qr 0.3.18
 
 Canonical documentation: https://forgesworn.github.io/qr/
 Generated from the versioned repository documents.
@@ -54,7 +54,7 @@ help with repeated frames; the plain TypeScript entry needs no WASM setup.
 Accuracy takes priority: speed changes must preserve successful regression
 reads and must not introduce incorrect payloads.
 
-Version 0.3.15 returned the exact text on **180 of 184 reference
+This source revision returned the exact text on **181 of 184 reference
 photographs** in both TypeScript and WebAssembly. See
 [choosing a library](https://github.com/forgesworn/qr/blob/main/docs/CHOOSING.md) for the pinned versions, misses,
 performance trade-offs and commands to repeat the comparison.
@@ -87,11 +87,11 @@ the version; changes are listed in [CHANGELOG.md](https://github.com/forgesworn/
 JSR uses the same TypeScript API, including the optional WASM entry point:
 
 ```ts
-import { encode, toSvg } from 'jsr:@forgesworn/qr@0.3.17'
-import { loadWasm, wasmUrl } from 'jsr:@forgesworn/qr@0.3.17/wasm'
+import { encode, toSvg } from 'jsr:@forgesworn/qr@0.3.18'
+import { loadWasm, wasmUrl } from 'jsr:@forgesworn/qr@0.3.18/wasm'
 ```
 
-For Deno projects, `deno add jsr:@forgesworn/qr@0.3.17` adds the package to your
+For Deno projects, `deno add jsr:@forgesworn/qr@0.3.18` adds the package to your
 configuration. Continue to use npm for the ordinary Node/bundler installation.
 See [distribution](https://github.com/forgesworn/qr/blob/main/docs/DISTRIBUTION.md) for registry publication status and
 verification.
@@ -298,6 +298,49 @@ Start with a bounded frame size such as 1280×720 and measure on your devices.
 Small or distant codes may need more resolution; larger frames cost more time
 and memory. Use a worker for decoding when page responsiveness matters.
 
+### Keep the browser download small
+
+Use `decodeCompact` when bundling an application that needs a small
+JavaScript reader. It takes the same images and options as `decode`.
+Import only the reader you need so your bundler can remove the unused
+recovery paths.
+
+```ts
+import { decodeCompact } from '@forgesworn/qr'
+
+const read = (image: ImageData) => decodeCompact(image)?.text
+```
+
+The compact reader can miss difficult pictures. Use `decode` for the
+full search, including curved-symbol recovery. See the
+[download and accuracy comparison](https://github.com/forgesworn/qr/blob/main/benchmarks/2026-12-13-m4/UPDATE.md).
+
+### Decode independent video frames with a small download
+
+The `@forgesworn/qr/video` entry combines a short TypeScript search
+with a 3,635-byte WebAssembly module for pixel processing. Load it once
+per worker and pass it frames synchronously. The same image, stride and
+polarity options as `decode` apply.
+
+```ts
+import { loadVideoReader, videoUrl } from '@forgesworn/qr/video'
+
+const response = await fetch(videoUrl)
+if (!response.ok) throw new Error(`Pixel module returned HTTP ${response.status}`)
+const reader = await loadVideoReader(await response.arrayBuffer())
+const readFrame = (frame: ImageData) => reader.decode(frame)?.text
+
+// Call reader.reset() to drop the pixel workspace between streams.
+```
+
+Use the matching trusted bytes from `@forgesworn/qr/video.wasm` if your
+bundler handles assets separately. In Node, pass the result of
+`readFile(new URL(videoUrl))` from `node:fs/promises`. Each frame gets
+a fresh search. The reader can skip tiny symbols in static and miss
+curved or damaged codes. Use the default reader for still photos and
+`createDecoder()` for tracking a moving code. See the
+[M4 results](https://github.com/forgesworn/qr/blob/main/benchmarks/2026-12-13-m4/UPDATE.md).
+
 ### Read an uploaded picture or a screenshot
 
 ```ts
@@ -464,6 +507,7 @@ function toSvg(qr: QrCode, options?: SvgOptions): string
 function drawCanvas(canvas: CanvasLike, qr: QrCode, options?: CanvasOptions): void
 function toTerminal(qr: QrCode, options?: TerminalOptions): string
 function decode(image: ImageLike, options?: DecodeOptions): DecodeResult | undefined
+function decodeCompact(image: ImageLike, options?: DecodeOptions): DecodeResult | undefined
 function createDecoder(): Decoder
 function decodeModules(modules: ArrayLike<number | boolean>, size: number): (Payload & { mirrored: boolean }) | undefined
 class QrCapacityError extends RangeError {}
@@ -771,7 +815,7 @@ no thresholds or effort levels to tune: the frame size, the scan rate and
   inversion, mirroring) and must read at least as many of those frames as
   an independent decoder does.
 - **Real photographs:** a set of 184 from open-source test collections,
-  fetched by hash and not committed, has a floor on how many are read (180
+  fetched by hash and not committed, has a floor on how many are read (181
   at present) and a rule that none may decode to the wrong text. A dedicated
   CI job downloads the set and requires the TypeScript and Kotlin tests to
   run; local runs skip it unless the photographs have been fetched.
@@ -796,7 +840,7 @@ For the Maven Central distribution, configure Gradle with:
 
 ```kotlin
 repositories { mavenCentral() }
-dependencies { implementation("io.github.forgesworn:qr:0.3.17") }
+dependencies { implementation("io.github.forgesworn:qr:0.3.18") }
 ```
 
 See [distribution](https://github.com/forgesworn/qr/blob/main/docs/DISTRIBUTION.md) for publication status. The Maven group
@@ -826,12 +870,20 @@ vectors. Beyond them, its decoder was compared with the TypeScript on 603
 pictures kept outside this repository, each at four quarter turns: the
 same payload, the same location to the last bit and the same counted work
 on all 2,412 in that earlier qualification. Install the native crate with
-`cargo add forgesworn-qr@0.3.17`; see the [Rust guide](https://github.com/forgesworn/qr/blob/main/rust/README.md) and
+`cargo add forgesworn-qr@0.3.18`; see the [Rust guide](https://github.com/forgesworn/qr/blob/main/rust/README.md) and
 [API documentation](https://docs.rs/forgesworn-qr) for its input contracts.
 
 The npm package includes an optional WebAssembly backend, imported separately
-from the TypeScript entry. The bundled module is about 269 kB (262 KiB) before compression.
-Fetch and instantiate it once, then reuse it for frames:
+from the TypeScript entry. The bundled module is about 286 kB (280 KiB) before compression.
+Fetch and instantiate it once, then reuse it for frames. A live camera
+with occasional broadband interference can opt into
+`loadWasm(bytes, { search: 'preview' })` to skip apparent static.
+For a shorter search on every frame, use `loadWasm(bytes, { search: 'fast' })`.
+This includes the preview filter and limits each search to 72 maps and
+two recovery attempts. Both options can miss tiny codes in static. Fast
+can also miss curved or damaged symbols. Keep the default full search for
+still pictures. The [M4 comparison](https://github.com/forgesworn/qr/blob/main/benchmarks/2026-12-13-m4/README.md)
+reports each mode separately.
 
 ```ts
 import { loadWasm, wasmUrl } from '@forgesworn/qr/wasm'
@@ -894,8 +946,9 @@ TypeScript and time it.
 is a separate, allocation-free `no_std` encoder for versions 1–8, with 543 bytes
 of caller buffers and optional optimal text planning. It shares this
 specification, standard tables and encoder conformance vectors. It has its own
-version lifecycle, starting at 0.1.0. The embedded guide documents installation,
-the API, measured savings and board-testing scope.
+version lifecycle. Install [0.1.1 from crates.io](https://crates.io/crates/forgesworn-qr-embedded/0.1.1)
+with `cargo add forgesworn-qr-embedded@0.1.1`. The embedded guide covers the
+API, measured savings and board-testing scope.
 
 ## Development
 
@@ -1014,6 +1067,12 @@ The result includes text, bytes and location, or is `undefined` when no code
 reads. For a complete camera example with permission handling and cleanup,
 see the [camera recipe](https://github.com/forgesworn/qr/blob/main/README.md#scan-with-the-camera).
 
+For independent frames, the
+[video reader](https://github.com/forgesworn/qr/blob/main/README.md#decode-independent-video-frames-with-a-small-download)
+pairs a short search with a small WebAssembly module. With this option,
+the application provides the module bytes and owns the frame queue.
+Use the tracked scanner above when you want to follow the same code.
+
 ## Migrate from jsQR
 
 `jsQR(rgba, width, height)?.data` becomes
@@ -1037,7 +1096,7 @@ Add the dependency from Maven Central in Gradle.
 
 ```kotlin
 repositories { mavenCentral() }
-dependencies { implementation("io.github.forgesworn:qr:0.3.17") }
+dependencies { implementation("io.github.forgesworn:qr:0.3.18") }
 ```
 
 ## Run a round trip with a padded luminance plane
@@ -1166,6 +1225,36 @@ camera permissions determine its wider privacy behaviour.
 ## Measured accuracy
 
 ### Photograph comparison
+
+#### Current source on Apple M4 Max
+
+These results use the same 184 labelled photographs, 192 distorted QR
+images from an independent generator and 64 pictures without codes.
+The development sets help tune the readers. Different collections and
+camera pipelines can change the ranking.
+
+| Reader | Exact photos | Wrong photo text | Exact synthetic | False positives |
+|---|---:|---:|---:|---:|
+| ForgeSworn TypeScript and WASM, each | 181 | 0 | 177 | 0 |
+| ForgeSworn compact TypeScript | 180 | 0 | 177 | 0 |
+| ForgeSworn video | 174 | 0 | 174 | 0 |
+| ForgeSworn WASM fast | 174 | 0 | 172 | 0 |
+| ZXing-WASM 3.1.9 | 171 | 1 | 167 | 0 |
+| jsQR 1.4.0 | 155 | 11 | 135 | 0 |
+| Paul Miller’s qr 0.7.2 | 144 | 8 | 142 | 0 |
+| Paul Miller’s qr with unlimited effort and time | 145 | 8 | 147 | 0 |
+
+The separately bundled `decodeCompact` reader is 16,520 bytes gzipped.
+Paul Miller’s reader is 17,018 bytes and the full TypeScript decoder is
+21,418 bytes. The compact option misses one more curved image.
+The video entry uses 16,900 bytes including the compressed pixel module.
+It led the three competitors on median and p95 scan times across the
+tested Node and Chrome workloads. Its 118-byte advantage over Miller’s
+reader depends on the bundler and compression settings.
+For timings, separate encoder comparisons, optional WASM downloads and
+missed cases see the [M4 report](https://github.com/forgesworn/qr/blob/main/benchmarks/2026-12-13-m4/UPDATE.md).
+
+#### Version 0.3.15
 
 ForgeSworn QR 0.3.15 and ZXing-WASM 3.1.7 read the same 184 greyscale
 reference photographs. The comparison checks the exact labelled text.
@@ -1336,6 +1425,7 @@ packaging-only fix for the 0.3.0 library.
 | [JSR](https://jsr.io/@forgesworn/qr) | TypeScript sources, generated API documentation and optional WASM |
 | [Maven Central](https://central.sonatype.com/artifact/io.github.forgesworn/qr) | Kotlin/JVM 17 library, sources and API documentation; Kotlin standard library required |
 | [crates.io](https://crates.io/crates/forgesworn-qr) | Native Rust source crate, no runtime dependencies, Rust 1.96+ |
+| [Embedded Rust](https://crates.io/crates/forgesworn-qr-embedded) | Independently versioned, allocation-free `no_std` encoder for QR versions 1–8, Rust 1.87+ |
 | [docs.rs](https://docs.rs/forgesworn-qr) | Rust API documentation and tested usage examples |
 
 CDNs are third-party delivery services. Pin an exact version for production and
@@ -1345,24 +1435,27 @@ The library itself never fetches an asset automatically.
 ## Install and pin
 
 ```sh
-npm install --save-exact @forgesworn/qr@0.3.17
-# Equivalent: pnpm add --save-exact @forgesworn/qr@0.3.17
-# Equivalent: yarn add --exact @forgesworn/qr@0.3.17
+npm install --save-exact @forgesworn/qr@0.3.18
+# Equivalent: pnpm add --save-exact @forgesworn/qr@0.3.18
+# Equivalent: yarn add --exact @forgesworn/qr@0.3.18
 ```
 
 Use `import` with Node 22.13+ or an ES2022-capable browser/bundler. The ordinary
 entry point has no WebAssembly initialisation requirement. Import the optional
 backend from `@forgesworn/qr/wasm` and supply the bundled module bytes explicitly.
 
+For `@forgesworn/qr/video`, supply the bytes of its own `video.wasm` asset.
+The npm and JSR consumer tests check both binaries independently.
+
 ## JSR installation
 
 ```sh
-deno add jsr:@forgesworn/qr@0.3.17
+deno add jsr:@forgesworn/qr@0.3.18
 ```
 
 ```ts
-import { encode, decode } from 'jsr:@forgesworn/qr@0.3.17'
-import { loadWasm, wasmUrl } from 'jsr:@forgesworn/qr@0.3.17/wasm'
+import { encode, decode } from 'jsr:@forgesworn/qr@0.3.18'
+import { loadWasm, wasmUrl } from 'jsr:@forgesworn/qr@0.3.18/wasm'
 ```
 
 The JSR package has the same API as npm. Supply WASM bytes explicitly when using
@@ -1377,7 +1470,7 @@ For Kotlin with Gradle:
 
 ```kotlin
 repositories { mavenCentral() }
-dependencies { implementation("io.github.forgesworn:qr:0.3.17") }
+dependencies { implementation("io.github.forgesworn:qr:0.3.18") }
 ```
 
 Import `dev.forgesworn.qr.*`. JVM 17 is required; only the Kotlin standard
@@ -1391,7 +1484,7 @@ under `META-INF/third-party/`. The documentation site serves the
 ## Native Rust
 
 ```sh
-cargo add forgesworn-qr@0.3.17
+cargo add forgesworn-qr@0.3.18
 ```
 
 See the [Rust guide](https://github.com/forgesworn/qr/blob/main/rust/README.md) for API contracts, pixel layout and
@@ -1435,6 +1528,10 @@ The trusted publisher is registered for `forgesworn/qr`, workflow
 a crate. This checks registry authentication without releasing another version.
 
 ## Embedded Rust encoder
+
+```sh
+cargo add forgesworn-qr-embedded@0.1.1
+```
 
 `forgesworn-qr-embedded` is a separate, dependency-free `no_std` crate under
 `rust/embedded`, with its own version and `embedded-v` release tags.
@@ -1566,14 +1663,34 @@ pixels are blended onto white. The returned `Reading` includes payload,
 orientation, polarity and finder locations. There is no camera integration,
 PNG/JPEG loader or canvas renderer in the crate.
 
+For a camera that sometimes produces broadband interference,
+`decode::decode_preview` can skip apparent static. Very small symbols in
+static can be missed. `decode::decode_fast` includes that filter and
+limits each search to 72 maps and two second looks. It can also miss
+curved or damaged symbols. Keep `decode::decode` for still pictures and
+any frame that needs the full search.
+
 Use `retail::decode` to read EAN-13, EAN-8, UPC-A and UPC-E from 8-bit
 greyscale pixels. Its row stride is in bytes. `Reading::gtin14` returns the
 canonical 14-digit catalogue key, expanding UPC-E before padding.
 
+For successive frames, reuse a `retail::Scanner::default()` and call
+`scanner.decode(pixels, width, height, stride)`. It checks two earlier
+scan lines against the new pixels and searches the entire frame again on
+failure. Both lines must agree on a checksum-valid reading in this frame.
+Call `scanner.reset()` to forget the lines and release its scratch space.
+
+Automatic mask selection caches only version-specific patterns and
+Reed–Solomon generator multiples. These tables are initialised on demand.
+Using all 40 versions costs 1,537,920 bytes of packed patterns, plus 8 KiB
+per check degree and allocation overhead. The first use of a version pays
+for building its tables. Forced masks bypass the pattern cache.
+
 ## API and input contracts
 
 The supported application entry points are `encode::encode`,
-`decode::decode`, `symbol::decode_modules`, `retail::decode`, `render::to_svg` and
+`decode::decode`, `decode::decode_preview`, `decode::decode_fast`,
+`symbol::decode_modules`, `retail::decode`, `retail::Scanner`, `render::to_svg` and
 `render::to_terminal`, together with their option and result types.
 Version 0.3 is a pre-1.0 release: breaking API changes require a new minor
 version. The publicly accessible pipeline stages (`front`, `binarise`,
@@ -2052,6 +2169,165 @@ pipeline:
 24. Intermediate reduction: after earlier paths fail, retry at one third
     resolution when an earlier reduced search repeatedly saw all three
     finders of a ranked triple. See step 24 below.
+25. Shifted thresholds. On a small picture with a plausible full-size
+    candidate, retry once with the threshold grid shifted by half a block.
+
+### Compact TypeScript reader
+
+`decodeCompact(image, options?)` has the same input validation, polarity
+options, return type and pixel coordinate system as `decode`. It makes a
+shorter search so a tree-shaking bundler can omit most deferred recovery
+code. Applications opt into this API separately. It may miss a readable
+image or return a different symbol on a frame containing several codes.
+
+In each pass try the requested polarities and finder tolerances in
+ordinary order. Use the first two ranked triples per tolerance. If the
+estimated size gives maps, also try four modules smaller and four larger,
+in that order. Sample through each map at module centres, clipped as in
+step 7. Try straight and transposed reads. The original-size first pass
+has up to 144 maps. Every later pass has up to 30 and requires step 9's
+two-copy format agreement. Each pass may refine up to four size-compatible
+candidates with agreement, in step 8 order, under that pass's format rule.
+Always check version, error correction and payload as in the full decoder.
+
+After the ordinary pass fails, try these in order, stopping on success.
+
+1. Half resolution when each dimension is at least 42 pixels.
+2. Invert the full luminance and search the normal polarity only when
+   inverted reads were requested or allowed. Report the read as inverted.
+3. Step 23's contrast-only thresholds if any pixel changes side.
+4. Step 22's fourfold enlargement if any original triple tried has a mean
+   pitch at most 2.5 pixels and the input has at most 262,144 pixels.
+5. Step 25's shifted grid if the original pass retained a candidate and
+   the input meets step 25's dimension and area limits.
+
+There are no other retries. Scale locations back to the input after
+resizing and remove the four-pixel offset after shifting.
+
+### Optional live preview in Rust and WebAssembly
+
+`decode::decode_preview` and the instance returned by
+`loadWasm(bytes, { search: 'preview' })` can skip frames that look
+like broadband interference. The setting applies to that instance's
+picture reads, including its tracking sessions. It does not change grid
+decoding. The ordinary decoder has this filter switched off. A small
+symbol in random static can be missed by the filter.
+
+After converting the visible pixels to luminance, run the filter only
+when both dimensions are at least 128. If any of these tests asks for
+the ordinary search, stop filtering and process the image as usual.
+
+1. Use 8 by 8 tiles starting at (1, 1) and stepping by eight on each axis,
+   clamping the last origin to the dimension minus eight. Every tile must
+   contain pixels in all four equal luminance bands, or use the ordinary
+   search. Count the differences in most significant bit between each
+   pixel and its neighbours immediately above and to the left. Use the
+   ordinary search if any three by three group of tiles has fewer than
+   490 or more than 662 differences, out of 1,152 comparisons.
+2. Protect small finders in either polarity. At every position that fits
+   a seven-pixel square, test the high bits against a finder whose width
+   and height are independently seven or eight, with the outer two rings
+   one pixel thick and the centre filling the rest. Compare the common
+   prefix of each template first (seven pixels on row zero, six on row
+   one and five on each of rows two to four). Require at most six
+   differences here and at most seven over the first five complete rows.
+   Discard templates extending outside the picture.
+3. Use the ordinary search for any fit with at most five differences in
+   total. Count a weaker fit at a position once if it has at most seven
+   differences plus two for each dimension of length eight. Keep at most
+   16 positions. Use the ordinary search on overflow or when two such
+   positions are within 204 pixels of each other on both axes.
+
+Otherwise return no reading. The filter costs linear time and three
+tile rows of counts. It spends no finder or map allowance. The optional
+WASM export `read_preview` uses the same arguments and handle rules as
+`read_picture`. A loader asked to filter with an older binary lacking
+this export reports a range error.
+
+### Bounded live search in Rust and WebAssembly
+
+`decode::decode_fast` and `loadWasm(bytes, { search: 'fast' })` trade some
+recovery for shorter video frame processing. Apply the preview filter
+above. Where it would start the ordinary search, do the following instead.
+
+1. Sample luminance in row-major order from index zero with stride
+   `floor(pixelCount / 6144) | 1` (bitwise OR). Build a 256-bin histogram.
+   Among splits after each occupied bin that leave both groups non-empty,
+   maximise the product of the two group counts and the squared difference
+   of their means. Keep the first maximum. Try inverted first if the lower
+   group contains a majority, otherwise normal first. Always honour a
+   requested single polarity.
+2. If fewer than 6% of samples lie strictly within 20% of the means'
+   separation of their midpoint, use the midpoint as the threshold across
+   the picture. Otherwise use the ordinary thresholds. A constant sample
+   uses the ordinary thresholds and normal first. Return no reading when
+   all binary rows have identical horizontal edge positions, allowing
+   colours to swap.
+3. For each polarity try the ordinary two finder tolerances. Use only the
+   highest-ranked triple at each tolerance. Try its estimated size if it
+   produces maps. Also try four modules smaller and four larger when using
+   ordinary thresholds or when any finder estimates at most 2.5 pixels per
+   module. Read each map straight then mirrored. For the midpoint threshold
+   require agreement of both format copies as for reduced pictures.
+4. If no map reads, give up to the first two retained candidates the
+   ordinary second look, enforcing the same format rule. There are no
+   further retries. Each invocation uses at most 72 maps (two polarities,
+   two tolerances, three sizes, six maps) and two second looks. A tracking
+   session can invoke the search on both a crop and the whole frame.
+
+The optional WASM export `read_fast` takes the same arguments and returns
+the same kind of handle as `read_picture`. The loader accepts `'full'`
+(the default), `'preview'` or `'fast'` for `search`. An unknown search
+or a missing requested export raises a range error. The choice applies
+to picture reads and tracking sessions only.
+
+### Small video reader
+
+The separate `@forgesworn/qr/video` entry exports `videoUrl` and
+`loadVideoReader(bytes)`. The URL resolves relative to the adapter. Pass
+an ArrayBuffer or Uint8Array containing the matching trusted WebAssembly
+pixel module. Loading performs no I/O. Each resolved reader owns its
+memory. `reset()` replaces its workspace with a fresh instance. Returned
+results survive subsequent calls and resets.
+
+The synchronous `decode(image, options?)` uses the ordinary image layout,
+stride and polarity validation. It returns the same result fields in
+input coordinates or undefined. Each call searches independently. Reserve
+one 65,536-byte page, two bytes per visible pixel rounded up together to
+eight-byte alignment, 16 bytes per rounded-up 8 by 8 tile and four bytes
+per visible pixel for edges. Throw RangeError before allocation if the sum
+exceeds 2,147,483,647. Pack visible pixels without padding, convert RGBA
+to luminance as usual and reuse this space for the planes and tables.
+
+Use the bounded live search above with the following changes.
+
+1. Replace the preview filter with the following check during the histogram
+   pass. Count samples after index zero whose high bit differs from the
+   pixel immediately before them in the flattened picture. Test for static
+   if this count exceeds 3/8 of the sample count, more than 10% of samples
+   lie in step 2's midpoint band and both dimensions are at least 128.
+   In 16 by 16 windows starting at (1, 1), stepping by eight and clamping
+   origins to the dimension minus 16, count changes of high bit from the
+   left and upper neighbours. Keep the frame if any count is outside
+   196–316 inclusive. Also keep it if any 7 by 7 high-bit patch matches a
+   one-pixel-per-module finder in either polarity with at most five
+   differences. Otherwise return no reading. A frame kept by these tests
+   uses the ordinary row step. All other frames use at least a two-row
+   step, omitting even-numbered rows from horizontal edge searches when
+   height is below 400.
+2. For either dimension under 40 use the sampled midpoint even without
+   a histogram gap. If the sample is constant, reject a uniform frame,
+   use 127.5 on a narrow frame and use local thresholds otherwise.
+   Only the separated classes of step 2 above count as a global split
+   for the search rules.
+3. Require two-copy agreement for direct reads at every threshold. After
+   trying all maps of a size, move straight to refinement if any candidate
+   with matching format copies and compatible version was retained.
+   As in the bounded live search, refine at most two and require two-copy
+   agreement on the refined read for a global split.
+
+This optional search can miss readable pictures, including small codes
+amid interference. It never changes the default decoder or grid reads.
 
 ### Reusable camera decoder
 
@@ -3215,6 +3491,24 @@ counters. The retry searches only the threefold reduction of the original
 luminance. Earlier results retain priority and the normal version,
 Reed–Solomon, zero-data and segment validation still applies.
 
+### 25. Shift the threshold grid by four pixels
+
+An ordinary full-size search at step 7 can retain a candidate for step 8
+when the two format copies agree. If it did, and steps 1 to 24 all failed,
+try the following once. Each dimension must be at least 40 pixels and the
+original picture must contain at most 262,144 pixels. Candidates found only
+on reduced, re-thresholded or enlarged images do not qualify.
+
+Add four pixels to each of the four edges of the original luminance image.
+Copy the closest source pixel, including at the corners. This puts the
+boundaries of the 8 by 8 threshold blocks halfway between their previous
+positions. Apply the ordinary threshold and full-size search to this image,
+with the caller's polarity setting and the strict two-copy format gate of
+step 9. Give it 30 maps and one ordinary second look across both polarities.
+Do not run any other recovery on this image. All other symbol checks still
+apply. Subtract four from both coordinates of every reported finder and
+alignment point. This returns locations in the input picture.
+
 ### Bounded work
 
 The search's work grows about in step with the picture's pixels, whatever
@@ -3343,6 +3637,9 @@ among them.
   the original pixels and runs one strict reduced search. Its separate
   allowance of 30 maps, one second look and 718,750 alignment probes is
   outside the legacy Work counters.
+- Step 25 can search one additional image of size
+  `(width + 8) × (height + 8)`. Its 30 maps, one second look and 718,750
+  alignment probes are separate from the legacy Work counters.
 
 When the global or current per-look map allowance is exhausted, that search
 stops before further finder, triple or location work. A successful final map
@@ -3601,7 +3898,21 @@ in bytes. It returns one result after finding the same checksum-valid symbol
 on two distinct scan lines. The decoder searches in both directions along
 horizontal, vertical and tilted lines. The wider search samples more rows and
 columns with edge sharpening and a threshold based on the line's histogram.
-Invalid buffer geometry and frames with no confirmed reading return `None`.
+When both dimensions are at least 59 pixels, the reader also tries the two
+45-degree diagonals through five offsets. A failed sharpened line with 30
+to `floor(length / 4)` runs can be retried with thresholds one eighth of
+the trimmed range either side of the midpoint, then without sharpening at
+one eighth below the upper level. A single sighting on such a line can
+trigger checks two pixels to either side. No two attempts on the same line
+count as independent sightings. Invalid buffer geometry and frames with no
+confirmed reading return `None`.
+
+A `retail::Scanner` reuses working buffers across frames. With unchanged
+dimensions it first resamples the two previously successful lines with
+their original settings and the current stride. Both must agree on the
+current frame. On failure the ordinary search runs on that frame from
+scratch. Invalid inputs, missed frames and `reset()` discard the hint.
+A reset also releases the working buffers.
 
 The reader implements EAN-13, EAN-8, UPC-A and UPC-E from [GS1 General
 Specifications, section 5.2](https://ref.gs1.org/standards/genspecs/).
@@ -3643,7 +3954,10 @@ avoid unbounded frame queues, and use a worker for untrusted or costly images.
 Search budgets bound candidate work; total memory and preprocessing still
 depend on image dimensions. WASM instances should be reused and disposed when
 finished; WebAssembly linear memory retains its high-water allocation while
-the instance remains alive.
+the instance remains alive. Load both optional modules from trusted package
+bytes. The standalone video reader holds its pixel workspace across calls.
+Call `reset()` to release that reference between streams. Releasing memory
+does not guarantee erasure of its contents.
 
 No decoder can guarantee the absence of wrong reads on every damaged input.
 The regression suites check exact expected payloads and reject known

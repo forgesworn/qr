@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { decodeModules } from '../src/decode.js'
-import { encode, FORMAT_COORDS } from '../src/encode.js'
+import { encode, EC_ORDER, formatBits, FORMAT_COORDS } from '../src/encode.js'
+import { readSymbol, singleFormatAgreement } from '../src/symbol.js'
 import { agreement, agreementRead } from '../src/refine.js'
 
 function flipSecond(modules: Uint8Array, size: number, i: number): void {
@@ -58,4 +59,47 @@ describe('strict format agreement', () => {
       }
     }
   })
+})
+
+it('recognises exactly the two- and three-bit neighbourhoods over all 15-bit format words', () => {
+  const errors = (a: number, b: number) => (a ^ b).toString(2).replaceAll('0', '').length
+  const codes = EC_ORDER.flatMap(ecc => Array.from({ length: 8 }, (_, mask) => ({
+    bits: formatBits(ecc, mask), qr: encode('QR', { version: 1, ecc, mask }),
+  })))
+  let strict = 0, readable = 0
+  for (let word = 0; word < 1 << 15; word++) {
+    const match = codes.find(({ bits }) => errors(bits, word) <= 3)
+    const { modules, size } = (match ?? codes[0]!).qr
+    for (let i = 0; i < 15; i++) {
+      const [x, y] = FORMAT_COORDS[i]!
+      const bit = (word >>> i) & 1
+      modules[y * size + x] = bit
+      modules[i < 8 ? 8 * size + size - 1 - i : (size - 15 + i) * size + 8] = bit
+    }
+    const read = (x: number, y: number) => modules[y * size + x] === 1
+    const header = singleFormatAgreement(read, size)
+    const result = readSymbol(read, size)
+    if (result) readable++
+    if (header) strict++
+    const distance = match ? errors(match.bits, word) : 4
+    if (result?.text !== (match ? 'QR' : undefined) || header?.distance !== (distance <= 2 ? distance : undefined)) {
+      throw new Error('Unexpected format decision at word ' + word)
+    }
+  }
+  expect(strict).toBe(32 * (1 + 15 + 105))
+  expect(readable).toBe(32 * (1 + 15 + 105 + 455))
+})
+
+it('prefers the first format copy on a tie and the second when it is closer', () => {
+  const { modules, size } = encode('QR', { ecc: 'H', mask: 7 })
+  const read = (x: number, y: number) => modules[y * size + x] === 1
+  const other = formatBits('L', 0)
+  for (let i = 0; i < 15; i++) {
+    modules[i < 8 ? 8 * size + size - 1 - i : (size - 15 + i) * size + 8] = (other >>> i) & 1
+  }
+  expect(readSymbol(read, size)?.text).toBe('QR')
+  expect(singleFormatAgreement(read, size)).toBeUndefined()
+  const [x, y] = FORMAT_COORDS[0]!
+  modules[y * size + x]! ^= 1
+  expect(readSymbol(read, size)).toBeUndefined()
 })

@@ -1,0 +1,189 @@
+{
+  "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+  "worker": true,
+  "charsetCases": 6,
+  "wasmSession": true,
+  "native": "https://example.com/browser",
+  "formats": [
+    "aztec",
+    "code_128",
+    "code_39",
+    "code_93",
+    "data_matrix",
+    "ean_13",
+    "ean_8",
+    "itf",
+    "pdf417",
+    "qr_code",
+    "upc_e"
+  ],
+  "rounds": 25,
+  "warmup": 5,
+  "timings": [
+    {
+      "name": "clean",
+      "typescript": {
+        "medianMs": 2.799999713897705,
+        "p95Ms": 3
+      },
+      "wasm": {
+        "medianMs": 0.5999999046325684,
+        "p95Ms": 0.6000003814697266
+      },
+      "native": {
+        "medianMs": 7.599999904632568,
+        "p95Ms": 8.800000190734863
+      },
+      "preview": {
+        "medianMs": 0.5,
+        "p95Ms": 0.6000003814697266
+      },
+      "fast": {
+        "medianMs": 0.39999961853027344,
+        "p95Ms": 0.40000009536743164
+      },
+      "zxing": {
+        "medianMs": 2.0999999046325684,
+        "p95Ms": 2.4000000953674316
+      },
+      "jsqr": {
+        "medianMs": 10.599999904632568,
+        "p95Ms": 11.599999904632568
+      },
+      "miller": {
+        "medianMs": 1.1999998092651367,
+        "p95Ms": 1.4000000953674316
+      }
+    },
+    {
+      "name": "blank",
+      "typescript": {
+        "medianMs": 1.8999996185302734,
+        "p95Ms": 1.9000000953674316
+      },
+      "wasm": {
+        "medianMs": 0.2999997138977051,
+        "p95Ms": 0.40000009536743164
+      },
+      "native": {
+        "medianMs": 6.199999809265137,
+        "p95Ms": 7.099999904632568
+      },
+      "preview": {
+        "medianMs": 0.3000001907348633,
+        "p95Ms": 0.40000009536743164
+      },
+      "fast": {
+        "medianMs": 0.3000001907348633,
+        "p95Ms": 0.40000009536743164
+      },
+      "zxing": {
+        "medianMs": 2.1999998092651367,
+        "p95Ms": 2.299999713897705
+      },
+      "jsqr": {
+        "medianMs": 14.300000190734863,
+        "p95Ms": 14.5
+      },
+      "miller": {
+        "medianMs": 2.0999999046325684,
+        "p95Ms": 2.3000001907348633
+      }
+    },
+    {
+      "name": "noise",
+      "typescript": {
+        "medianMs": 48.69999980926514,
+        "p95Ms": 49.69999980926514
+      },
+      "wasm": {
+        "medianMs": 20.5,
+        "p95Ms": 20.600000381469727
+      },
+      "native": {
+        "medianMs": 6.300000190734863,
+        "p95Ms": 9.199999809265137
+      },
+      "preview": {
+        "medianMs": 3.4000000953674316,
+        "p95Ms": 3.5
+      },
+      "fast": {
+        "medianMs": 3.4000000953674316,
+        "p95Ms": 3.5
+      },
+      "zxing": {
+        "medianMs": 8.300000190734863,
+        "p95Ms": 8.5
+      },
+      "jsqr": {
+        "medianMs": 767.2000002861023,
+        "p95Ms": 1146.4000000953674
+      },
+      "miller": {
+        "medianMs": 6.600000381469727,
+        "p95Ms": 7.099999904632568
+      }
+    }
+  ],
+  "revision": null,
+  "wasmSha256": "ad5d5d992ff1e8ba4112674f7942ebf2027d1cfdbc2bbc2354bf19f3c9389d11",
+  "rivals": {
+    "versions": {
+      "zxing-wasm": "3.1.9",
+      "jsqr": "1.4.0",
+      "qr": "0.7.2",
+      "esbuild": "0.27.0"
+    },
+    "binary": "98354cd653ca45dd875673c34ab4b0e995672f3eda758d6ab79a1ed8b77811f1",
+    "bundle": "7183283d536bb143d6689e7a6a27c2b35db77caef95182e33e99ac8f2cbbf159"
+  },
+  "loadBefore": [
+    15.66259765625,
+    35.41357421875,
+    34.9951171875
+  ],
+  "loadAfter": [
+    12.63623046875,
+    32.75390625,
+    34.04296875
+  ],
+  "requests": [
+    "/",
+    "/dist/wasm.js",
+    "/dist/wasm-text.js",
+    "/dist/session.js",
+    "/dist/errors.js",
+    "/dist/image.js",
+    "/favicon.ico",
+    "/dist/text.js",
+    "/dist/qr.wasm",
+    "/dist/wasm.js",
+    "/dist/wasm-text.js",
+    "/dist/session.js",
+    "/dist/errors.js",
+    "/dist/image.js",
+    "/dist/text.js",
+    "/dist/qr.wasm",
+    "/dist/index.js",
+    "/dist/encode.js",
+    "/dist/svg.js",
+    "/dist/canvas.js",
+    "/dist/terminal.js",
+    "/dist/decode.js",
+    "/dist/compact.js",
+    "/dist/scanner.js",
+    "/dist/tables.js",
+    "/dist/binarise.js",
+    "/dist/locate.js",
+    "/dist/refine.js",
+    "/dist/symbol.js",
+    "/dist/rs.js",
+    "/scripts/comparison-fixtures.mjs",
+    "/dist/qr.wasm",
+    "/dist/qr.wasm",
+    "/rivals.js",
+    "/zxing.wasm",
+    "/done"
+  ]
+}

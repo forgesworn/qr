@@ -32,16 +32,21 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import * as ts from ${JSON.stringify(main)};
 import { loadWasm, wasmUrl } from ${JSON.stringify(adapter)};
-const assetUrl = new URL(wasmUrl);
-assert(['file:', 'https:'].includes(assetUrl.protocol), 'Unexpected WASM URL protocol');
-let bytes;
-if (assetUrl.protocol === 'https:') {
-  const response = await fetch(assetUrl, { signal: AbortSignal.timeout(60_000) });
-  assert(response.ok, 'Published WASM asset HTTP ' + response.status);
-  bytes = new Uint8Array(await response.arrayBuffer());
-} else bytes = new Uint8Array(readFileSync(assetUrl));
-assert.equal(createHash('sha256').update(bytes).digest('hex'), ${JSON.stringify(receipt.wasmSha256)});
-const wasm = await loadWasm(bytes);
+import { loadVideoReader, videoUrl } from ${JSON.stringify(adapter.replace(/\/wasm(\.ts)?$/, '/video$1'))};
+async function asset(url, digest) {
+  const assetUrl = new URL(url);
+  assert(['file:', 'https:'].includes(assetUrl.protocol), 'Unexpected WASM URL protocol');
+  let bytes;
+  if (assetUrl.protocol === 'https:') {
+    const response = await fetch(assetUrl, { signal: AbortSignal.timeout(60_000) });
+    assert(response.ok, 'Published WASM asset HTTP ' + response.status);
+    bytes = new Uint8Array(await response.arrayBuffer());
+  } else bytes = new Uint8Array(readFileSync(assetUrl));
+  assert.equal(createHash('sha256').update(bytes).digest('hex'), digest);
+  return bytes;
+}
+const video = await loadVideoReader(await asset(videoUrl, ${JSON.stringify(receipt.videoSha256)}));
+const wasm = await loadWasm(await asset(wasmUrl, ${JSON.stringify(receipt.wasmSha256)}));
 try {
   for (const input of ['https://example.com/jsr', 'QR JSR ✓', new Uint8Array([0, 127, 255])]) {
     const qr = ts.encode(input);
@@ -66,6 +71,8 @@ try {
       const publicResult = r => r && ({ ...r, location: Object.fromEntries(
         Object.entries(r.location).map(([key, point]) => [key, point && { x: point.x, y: point.y }])) });
       assert.deepEqual(publicResult(found), publicResult(ts.decode(image)));
+      assert.deepEqual(publicResult(video.decode(image)), publicResult(found));
+      video.reset();
       const session = wasm.createDecoder();
       assert.deepEqual(session.decode(image), found);
       wasm.reset(); assert.deepEqual(session.decode(image), found);
@@ -112,18 +119,20 @@ try {
     run(process.execPath, [join(scratch, 'consumer.mjs')], scratch)
     writeFileSync(join(scratch, 'types.ts'), `import { encode, decode, type QrCode, type DecodeResult } from '@jsr/forgesworn__qr';
 import { loadWasm, wasmUrl, type WasmQr } from '@jsr/forgesworn__qr/wasm';
+import { loadVideoReader, videoUrl, type VideoReader } from '@jsr/forgesworn__qr/video';
+const video: Promise<VideoReader> = loadVideoReader(new Uint8Array());
 const qr: QrCode = encode('types');
 const decoded: DecodeResult | undefined = decode({data: new Uint8Array(441), width: 21, height: 21});
 const api: Promise<WasmQr> = loadWasm(new Uint8Array());
 const url: string = wasmUrl;
-void [qr, decoded, api, url];\n`)
+void [qr, decoded, api, url, video, videoUrl];\n`)
     const compiler = fileURLToPath(new URL('../node_modules/typescript/bin/tsc', import.meta.url))
     run(process.execPath, [compiler, '--noEmit', '--strict', '--target', 'ES2022', '--module', 'NodeNext', '--moduleResolution', 'NodeNext', '--lib', 'ES2022,DOM', 'types.ts'], scratch)
     compatibilityConsumer = true
   }
   assert(sourceConsumer || compatibilityConsumer, 'Dry-run passed, but no consumer ran: install Deno or supply --compat-archive')
   verifyStage(stage)
-  console.log(JSON.stringify({ name: packageName, version: receipt.version, wasmSha256: receipt.wasmSha256,
+  console.log(JSON.stringify({ name: packageName, version: receipt.version, wasmSha256: receipt.wasmSha256, videoSha256: receipt.videoSha256,
     strictPublishDryRun: true, sourceConsumer, publishedConsumer, compatibilityConsumer,
     compatibilityArchiveSha256: values['compat-archive'] ? sha256(readFileSync(resolve(values['compat-archive']))) : null,
     compatibilityNote: compatibilityConsumer ? 'Registry-generated archive tested; this does not verify registry provenance.' : 'Requires the registry-generated npm archive after publication; not yet qualified.',

@@ -31,6 +31,7 @@ import { quadraticMeshPicture } from './quadratic-mesh-fixture.js'
 import { lowResolutionPicture } from './low-resolution-fixture.js'
 import { contrastPicture } from './contrast-thresholds-fixture.js'
 import { intermediatePicture } from './intermediate-reduction-fixture.js'
+import { shiftedGridPicture } from './shifted-grid-fixture.js'
 
 const VECTORS = new URL('../vectors/', import.meta.url)
 const PACK = new URL('conformance.json', VECTORS)
@@ -357,6 +358,7 @@ function build(write: boolean): Pack {
   for (const name of ['dark', 'light', 'second-look', 'decoy', 'format-gate'] as const) own(`contrast-thresholds-${name}`, contrastPicture(name).image)
   own('intermediate-reduction-normal', intermediatePicture(false))
   own('intermediate-reduction-inverted', intermediatePicture(true))
+  own('shifted-grid', shiftedGridPicture())
 
   const note =
     'Conformance vectors for ports of this encoder and decoder; vectors/README.md describes every field. ' +

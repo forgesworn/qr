@@ -47,7 +47,7 @@ help with repeated frames; the plain TypeScript entry needs no WASM setup.
 Accuracy takes priority: speed changes must preserve successful regression
 reads and must not introduce incorrect payloads.
 
-Version 0.3.15 returned the exact text on **180 of 184 reference
+This source revision returned the exact text on **181 of 184 reference
 photographs** in both TypeScript and WebAssembly. See
 [choosing a library](docs/CHOOSING.md) for the pinned versions, misses,
 performance trade-offs and commands to repeat the comparison.
@@ -80,11 +80,11 @@ the version; changes are listed in [CHANGELOG.md](CHANGELOG.md).
 JSR uses the same TypeScript API, including the optional WASM entry point:
 
 ```ts
-import { encode, toSvg } from 'jsr:@forgesworn/qr@0.3.17'
-import { loadWasm, wasmUrl } from 'jsr:@forgesworn/qr@0.3.17/wasm'
+import { encode, toSvg } from 'jsr:@forgesworn/qr@0.3.18'
+import { loadWasm, wasmUrl } from 'jsr:@forgesworn/qr@0.3.18/wasm'
 ```
 
-For Deno projects, `deno add jsr:@forgesworn/qr@0.3.17` adds the package to your
+For Deno projects, `deno add jsr:@forgesworn/qr@0.3.18` adds the package to your
 configuration. Continue to use npm for the ordinary Node/bundler installation.
 See [distribution](docs/DISTRIBUTION.md) for registry publication status and
 verification.
@@ -291,6 +291,49 @@ Start with a bounded frame size such as 1280×720 and measure on your devices.
 Small or distant codes may need more resolution; larger frames cost more time
 and memory. Use a worker for decoding when page responsiveness matters.
 
+### Keep the browser download small
+
+Use `decodeCompact` when bundling an application that needs a small
+JavaScript reader. It takes the same images and options as `decode`.
+Import only the reader you need so your bundler can remove the unused
+recovery paths.
+
+```ts
+import { decodeCompact } from '@forgesworn/qr'
+
+const read = (image: ImageData) => decodeCompact(image)?.text
+```
+
+The compact reader can miss difficult pictures. Use `decode` for the
+full search, including curved-symbol recovery. See the
+[download and accuracy comparison](benchmarks/2026-12-13-m4/UPDATE.md).
+
+### Decode independent video frames with a small download
+
+The `@forgesworn/qr/video` entry combines a short TypeScript search
+with a 3,635-byte WebAssembly module for pixel processing. Load it once
+per worker and pass it frames synchronously. The same image, stride and
+polarity options as `decode` apply.
+
+```ts
+import { loadVideoReader, videoUrl } from '@forgesworn/qr/video'
+
+const response = await fetch(videoUrl)
+if (!response.ok) throw new Error(`Pixel module returned HTTP ${response.status}`)
+const reader = await loadVideoReader(await response.arrayBuffer())
+const readFrame = (frame: ImageData) => reader.decode(frame)?.text
+
+// Call reader.reset() to drop the pixel workspace between streams.
+```
+
+Use the matching trusted bytes from `@forgesworn/qr/video.wasm` if your
+bundler handles assets separately. In Node, pass the result of
+`readFile(new URL(videoUrl))` from `node:fs/promises`. Each frame gets
+a fresh search. The reader can skip tiny symbols in static and miss
+curved or damaged codes. Use the default reader for still photos and
+`createDecoder()` for tracking a moving code. See the
+[M4 results](benchmarks/2026-12-13-m4/UPDATE.md).
+
 ### Read an uploaded picture or a screenshot
 
 ```ts
@@ -457,6 +500,7 @@ function toSvg(qr: QrCode, options?: SvgOptions): string
 function drawCanvas(canvas: CanvasLike, qr: QrCode, options?: CanvasOptions): void
 function toTerminal(qr: QrCode, options?: TerminalOptions): string
 function decode(image: ImageLike, options?: DecodeOptions): DecodeResult | undefined
+function decodeCompact(image: ImageLike, options?: DecodeOptions): DecodeResult | undefined
 function createDecoder(): Decoder
 function decodeModules(modules: ArrayLike<number | boolean>, size: number): (Payload & { mirrored: boolean }) | undefined
 class QrCapacityError extends RangeError {}
@@ -764,7 +808,7 @@ no thresholds or effort levels to tune: the frame size, the scan rate and
   inversion, mirroring) and must read at least as many of those frames as
   an independent decoder does.
 - **Real photographs:** a set of 184 from open-source test collections,
-  fetched by hash and not committed, has a floor on how many are read (180
+  fetched by hash and not committed, has a floor on how many are read (181
   at present) and a rule that none may decode to the wrong text. A dedicated
   CI job downloads the set and requires the TypeScript and Kotlin tests to
   run; local runs skip it unless the photographs have been fetched.
@@ -789,7 +833,7 @@ For the Maven Central distribution, configure Gradle with:
 
 ```kotlin
 repositories { mavenCentral() }
-dependencies { implementation("io.github.forgesworn:qr:0.3.17") }
+dependencies { implementation("io.github.forgesworn:qr:0.3.18") }
 ```
 
 See [distribution](docs/DISTRIBUTION.md) for publication status. The Maven group
@@ -819,12 +863,20 @@ vectors. Beyond them, its decoder was compared with the TypeScript on 603
 pictures kept outside this repository, each at four quarter turns: the
 same payload, the same location to the last bit and the same counted work
 on all 2,412 in that earlier qualification. Install the native crate with
-`cargo add forgesworn-qr@0.3.17`; see the [Rust guide](rust/README.md) and
+`cargo add forgesworn-qr@0.3.18`; see the [Rust guide](rust/README.md) and
 [API documentation](https://docs.rs/forgesworn-qr) for its input contracts.
 
 The npm package includes an optional WebAssembly backend, imported separately
-from the TypeScript entry. The bundled module is about 269 kB (262 KiB) before compression.
-Fetch and instantiate it once, then reuse it for frames:
+from the TypeScript entry. The bundled module is about 286 kB (280 KiB) before compression.
+Fetch and instantiate it once, then reuse it for frames. A live camera
+with occasional broadband interference can opt into
+`loadWasm(bytes, { search: 'preview' })` to skip apparent static.
+For a shorter search on every frame, use `loadWasm(bytes, { search: 'fast' })`.
+This includes the preview filter and limits each search to 72 maps and
+two recovery attempts. Both options can miss tiny codes in static. Fast
+can also miss curved or damaged symbols. Keep the default full search for
+still pictures. The [M4 comparison](benchmarks/2026-12-13-m4/README.md)
+reports each mode separately.
 
 ```ts
 import { loadWasm, wasmUrl } from '@forgesworn/qr/wasm'
@@ -887,8 +939,9 @@ TypeScript and time it.
 is a separate, allocation-free `no_std` encoder for versions 1–8, with 543 bytes
 of caller buffers and optional optimal text planning. It shares this
 specification, standard tables and encoder conformance vectors. It has its own
-version lifecycle, starting at 0.1.0. The embedded guide documents installation,
-the API, measured savings and board-testing scope.
+version lifecycle. Install [0.1.1 from crates.io](https://crates.io/crates/forgesworn-qr-embedded/0.1.1)
+with `cargo add forgesworn-qr-embedded@0.1.1`. The embedded guide covers the
+API, measured savings and board-testing scope.
 
 ## Development
 

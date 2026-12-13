@@ -1,0 +1,352 @@
+{
+  "previous": {
+    "by_profile": {
+      "blur": {
+        "exact": 10,
+        "missed": 0,
+        "rejected": 0,
+        "wrong": 0
+      },
+      "clean": {
+        "exact": 10,
+        "missed": 0,
+        "rejected": 0,
+        "wrong": 0
+      },
+      "curved": {
+        "exact": 10,
+        "missed": 0,
+        "rejected": 0,
+        "wrong": 0
+      },
+      "glare": {
+        "exact": 10,
+        "missed": 0,
+        "rejected": 0,
+        "wrong": 0
+      },
+      "negative": {
+        "exact": 0,
+        "missed": 0,
+        "rejected": 20,
+        "wrong": 0
+      },
+      "off-centre": {
+        "exact": 10,
+        "missed": 0,
+        "rejected": 0,
+        "wrong": 0
+      },
+      "shade": {
+        "exact": 10,
+        "missed": 0,
+        "rejected": 0,
+        "wrong": 0
+      },
+      "tilt": {
+        "exact": 10,
+        "missed": 0,
+        "rejected": 0,
+        "wrong": 0
+      },
+      "vertical": {
+        "exact": 10,
+        "missed": 0,
+        "rejected": 0,
+        "wrong": 0
+      }
+    },
+    "exact": 80,
+    "missed": 0,
+    "negative": {
+      "median_us": 156.395,
+      "p95_us": 442.946
+    },
+    "shared_exact": {
+      "frames": 54,
+      "median_us": 0.834,
+      "p95_us": 6.791
+    },
+    "wrong": 0
+  },
+  "standard": {
+    "by_profile": {
+      "blur": {
+        "exact": 10,
+        "missed": 0,
+        "rejected": 0,
+        "wrong": 0
+      },
+      "clean": {
+        "exact": 10,
+        "missed": 0,
+        "rejected": 0,
+        "wrong": 0
+      },
+      "curved": {
+        "exact": 10,
+        "missed": 0,
+        "rejected": 0,
+        "wrong": 0
+      },
+      "glare": {
+        "exact": 10,
+        "missed": 0,
+        "rejected": 0,
+        "wrong": 0
+      },
+      "negative": {
+        "exact": 0,
+        "missed": 0,
+        "rejected": 20,
+        "wrong": 0
+      },
+      "off-centre": {
+        "exact": 10,
+        "missed": 0,
+        "rejected": 0,
+        "wrong": 0
+      },
+      "shade": {
+        "exact": 10,
+        "missed": 0,
+        "rejected": 0,
+        "wrong": 0
+      },
+      "tilt": {
+        "exact": 10,
+        "missed": 0,
+        "rejected": 0,
+        "wrong": 0
+      },
+      "vertical": {
+        "exact": 10,
+        "missed": 0,
+        "rejected": 0,
+        "wrong": 0
+      }
+    },
+    "exact": 80,
+    "missed": 0,
+    "negative": {
+      "median_us": 180.105,
+      "p95_us": 474.371
+    },
+    "shared_exact": {
+      "frames": 54,
+      "median_us": 0.875,
+      "p95_us": 8.807
+    },
+    "wrong": 0
+  },
+  "tracked": {
+    "by_profile": {
+      "blur": {
+        "exact": 10,
+        "missed": 0,
+        "rejected": 0,
+        "wrong": 0
+      },
+      "clean": {
+        "exact": 10,
+        "missed": 0,
+        "rejected": 0,
+        "wrong": 0
+      },
+      "curved": {
+        "exact": 10,
+        "missed": 0,
+        "rejected": 0,
+        "wrong": 0
+      },
+      "glare": {
+        "exact": 10,
+        "missed": 0,
+        "rejected": 0,
+        "wrong": 0
+      },
+      "negative": {
+        "exact": 0,
+        "missed": 0,
+        "rejected": 20,
+        "wrong": 0
+      },
+      "off-centre": {
+        "exact": 10,
+        "missed": 0,
+        "rejected": 0,
+        "wrong": 0
+      },
+      "shade": {
+        "exact": 10,
+        "missed": 0,
+        "rejected": 0,
+        "wrong": 0
+      },
+      "tilt": {
+        "exact": 10,
+        "missed": 0,
+        "rejected": 0,
+        "wrong": 0
+      },
+      "vertical": {
+        "exact": 10,
+        "missed": 0,
+        "rejected": 0,
+        "wrong": 0
+      }
+    },
+    "exact": 80,
+    "missed": 0,
+    "negative": {
+      "median_us": 177.855,
+      "p95_us": 508.924
+    },
+    "shared_exact": {
+      "frames": 54,
+      "median_us": 0.667,
+      "p95_us": 1.125
+    },
+    "wrong": 0
+  },
+  "try-harder": {
+    "by_profile": {
+      "blur": {
+        "exact": 0,
+        "missed": 10,
+        "rejected": 0,
+        "wrong": 0
+      },
+      "clean": {
+        "exact": 10,
+        "missed": 0,
+        "rejected": 0,
+        "wrong": 0
+      },
+      "curved": {
+        "exact": 10,
+        "missed": 0,
+        "rejected": 0,
+        "wrong": 0
+      },
+      "glare": {
+        "exact": 10,
+        "missed": 0,
+        "rejected": 0,
+        "wrong": 0
+      },
+      "negative": {
+        "exact": 0,
+        "missed": 0,
+        "rejected": 20,
+        "wrong": 0
+      },
+      "off-centre": {
+        "exact": 10,
+        "missed": 0,
+        "rejected": 0,
+        "wrong": 0
+      },
+      "shade": {
+        "exact": 4,
+        "missed": 6,
+        "rejected": 0,
+        "wrong": 0
+      },
+      "tilt": {
+        "exact": 10,
+        "missed": 0,
+        "rejected": 0,
+        "wrong": 0
+      },
+      "vertical": {
+        "exact": 0,
+        "missed": 10,
+        "rejected": 0,
+        "wrong": 0
+      }
+    },
+    "exact": 54,
+    "missed": 26,
+    "negative": {
+      "median_us": 2043.062,
+      "p95_us": 3483.14
+    },
+    "shared_exact": {
+      "frames": 54,
+      "median_us": 3.75,
+      "p95_us": 234.646
+    },
+    "wrong": 0
+  },
+  "zxing": {
+    "by_profile": {
+      "blur": {
+        "exact": 0,
+        "missed": 10,
+        "rejected": 0,
+        "wrong": 0
+      },
+      "clean": {
+        "exact": 10,
+        "missed": 0,
+        "rejected": 0,
+        "wrong": 0
+      },
+      "curved": {
+        "exact": 10,
+        "missed": 0,
+        "rejected": 0,
+        "wrong": 0
+      },
+      "glare": {
+        "exact": 10,
+        "missed": 0,
+        "rejected": 0,
+        "wrong": 0
+      },
+      "negative": {
+        "exact": 0,
+        "missed": 0,
+        "rejected": 20,
+        "wrong": 0
+      },
+      "off-centre": {
+        "exact": 10,
+        "missed": 0,
+        "rejected": 0,
+        "wrong": 0
+      },
+      "shade": {
+        "exact": 4,
+        "missed": 6,
+        "rejected": 0,
+        "wrong": 0
+      },
+      "tilt": {
+        "exact": 10,
+        "missed": 0,
+        "rejected": 0,
+        "wrong": 0
+      },
+      "vertical": {
+        "exact": 0,
+        "missed": 10,
+        "rejected": 0,
+        "wrong": 0
+      }
+    },
+    "exact": 54,
+    "missed": 26,
+    "negative": {
+      "median_us": 54.938,
+      "p95_us": 72.706
+    },
+    "shared_exact": {
+      "frames": 54,
+      "median_us": 3.729,
+      "p95_us": 20.604
+    },
+    "wrong": 0
+  }
+}

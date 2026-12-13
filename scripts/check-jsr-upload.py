@@ -77,9 +77,15 @@ try:
         assert binary == (stage / "src/qr.bin").read_bytes()
         adapter = archive.extractfile(members["src/wasm.ts"]).read().decode()
         assert "new URL('./qr.bin', import.meta.url)" in adapter
+        pixels = archive.extractfile(members["src/video.bin"]).read()
+        assert hashlib.sha256(pixels).hexdigest() == receipt["videoSha256"]
+        assert pixels == (stage / "src/video.bin").read_bytes()
+        loader = archive.extractfile(members["src/video.ts"]).read().decode()
+        assert "new URL('./video.bin', import.meta.url)" in loader
         assert not any(name.endswith(".wasm") for name in archive.getnames())
     print(json.dumps({"localUploadCapture": True, "version": receipt["version"],
-                      "wasmBytes": len(binary), "wasmSha256": receipt["wasmSha256"]}))
+                      "wasmBytes": len(binary), "wasmSha256": receipt["wasmSha256"],
+                      "videoBytes": len(pixels), "videoSha256": receipt["videoSha256"]}))
 finally:
     server.shutdown()
     server.server_close()

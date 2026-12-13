@@ -1,0 +1,8 @@
+{
+  "abi": 1,
+  "compiler": "rustc 1.96.0 (ac68faa20 2026-05-25)",
+  "target": "wasm32-unknown-unknown",
+  "sourceSha256": "d61071dd1e08d52a49b40f2a22f4052569afcf22e77afe5d04b6b50807e0daba",
+  "sha256": "e11738039c3c1f58f6537d5b64b6b7f0575021603cca295fffcdff2ed0acee59",
+  "bytes": 3635
+}

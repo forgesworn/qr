@@ -5,7 +5,7 @@ import {
   EC_ORDER,
   FORMAT_COORDS,
   formatBits,
-  Grid,
+  placement,
   maskBit,
   versionBits,
   type ErrorCorrection,
@@ -64,6 +64,55 @@ const VERSIONS: readonly { bits: number; version: number }[] = Array.from({ leng
   version: i + 7,
 }))
 
+// Format words differ in at least seven positions, so their radius-three
+// neighbourhoods are disjoint. Store distance above the five-bit index.
+// Unassigned entries sort after every valid distance.
+let formatsByWord: Uint8Array | undefined
+
+function nearestFormat(first: number, second = first): typeof FORMATS[number] | undefined {
+  if (!formatsByWord) {
+    const table = formatsByWord = new Uint8Array(1 << 15).fill(255)
+    for (let i = 0; i < FORMATS.length; i++) {
+      const bits = FORMATS[i]!.bits
+      table[bits] = i
+      for (let j = 0; j < 15; j++) {
+        const one = bits ^ (1 << j)
+        table[one] = 32 + i
+        for (let k = 0; k < j; k++) {
+          const two = one ^ (1 << k)
+          table[two] = 64 + i
+          for (let l = 0; l < k; l++) table[two ^ (1 << l)] = 96 + i
+        }
+      }
+    }
+  }
+  const a = formatsByWord[first]!, b = formatsByWord[second]!
+  const best = (a >>> 5) <= (b >>> 5) ? a : b
+  return best === 255 ? undefined : FORMATS[best & 31]
+}
+
+function readFormats(read: ModuleReader, size: number): [number, number] {
+  let first = 0
+  let second = 0
+  for (let i = 14; i >= 0; i--) {
+    const [x, y] = FORMAT_COORDS[i]!
+    first = (first << 1) | (read(x, y) ? 1 : 0)
+    second = (second << 1) | (read(i < 8 ? size - 1 - i : 8, i < 8 ? 8 : size - 7 + (i - 8)) ? 1 : 0)
+  }
+  return [first, second]
+}
+
+/** Both format copies within two bits of the same word in this orientation. */
+export function singleFormatAgreement(read: ModuleReader, size: number): { ecc: ErrorCorrection; mask: number; distance: number } | undefined {
+  const [first, second] = readFormats(read, size)
+  const format = nearestFormat(first)
+  if (!format) return undefined
+  const { bits, ecc, mask } = format
+  const distance = Math.max(popcount(bits ^ first), popcount(bits ^ second))
+  if (distance <= 2) return { ecc, mask, distance }
+  return undefined
+}
+
 function popcount(n: number): number {
   let c = 0
   for (; n !== 0; n &= n - 1) c++
@@ -83,38 +132,6 @@ function nearest<T extends { bits: number }>(table: readonly T[], reads: readonl
     }
   }
   return best
-}
-
-const PLACEMENTS: (Uint16Array | undefined)[] = []
-
-/**
- * The modules of a version that carry the bit stream, in the order the
- * standard places it: two columns at a time from the right, snaking up and
- * down, skipping the function patterns. Each is y * 256 + x. Worked out once
- * a version and kept.
- */
-function placement(version: number): Uint16Array {
-  let places = PLACEMENTS[version]
-  if (places === undefined) {
-    const grid = new Grid(version)
-    const size = grid.size
-    const found: number[] = []
-    let upward = true
-    for (let right = size - 1; right >= 1; right -= 2) {
-      if (right === 6) right = 5
-      for (let step = 0; step < size; step++) {
-        const y = upward ? size - 1 - step : step
-        for (let i = 0; i < 2; i++) {
-          const x = right - i
-          if (!grid.isReserved(x, y)) found.push((y << 8) | x)
-        }
-      }
-      upward = !upward
-    }
-    places = Uint16Array.from(found)
-    PLACEMENTS[version] = places
-  }
-  return places
 }
 
 /**
@@ -174,14 +191,8 @@ export function readSymbol(read: ModuleReader, size: number): Payload | undefine
   const version = readVersion(read, size) ?? (size - 17) / 4
   if (17 + 4 * version !== size) return undefined
 
-  let first = 0
-  let second = 0
-  for (let i = 14; i >= 0; i--) {
-    const [x, y] = FORMAT_COORDS[i]!
-    first = (first << 1) | (read(x, y) ? 1 : 0)
-    second = (second << 1) | (read(i < 8 ? size - 1 - i : 8, i < 8 ? 8 : size - 7 + (i - 8)) ? 1 : 0)
-  }
-  const format = nearest(FORMATS, [first, second])
+  const [first, second] = readFormats(read, size)
+  const format = nearestFormat(first, second)
   if (format === undefined) return undefined
 
   const [ecPerBlock, g1, d1, g2] = blocksFor(version, format.ecc)
@@ -436,13 +447,8 @@ export function curvatureHeader(read: ModuleReader, size: number, allowConflict 
   if (va !== expected && vb !== expected) return undefined
   const firstVersion = nearest(VERSIONS, [va]), secondVersion = nearest(VERSIONS, [vb])
   if (firstVersion && firstVersion.version !== version || secondVersion && secondVersion.version !== version) return undefined
-  let a = 0, b = 0
-  for (let i = 14; i >= 0; i--) {
-    const [x, y] = FORMAT_COORDS[i]!
-    a = (a << 1) | +read(x, y)
-    b = (b << 1) | +read(i < 8 ? size - 1 - i : 8, i < 8 ? 8 : size - 7 + i - 8)
-  }
-  const first = nearest(FORMATS, [a]), second = nearest(FORMATS, [b])
+  const [a, b] = readFormats(read, size)
+  const first = nearestFormat(a), second = nearestFormat(b)
   if (first && second && first.bits !== second.bits) {
     if (!allowConflict) return undefined
     const firstDistance = popcount(first.bits ^ a), secondDistance = popcount(second.bits ^ b)
@@ -475,13 +481,8 @@ export function versionPeerHeader(read: ModuleReader, size: number): {ecc: Error
   const word = va === expected ? vb : va
   const peer = nearest(VERSIONS, [word])
   if (!peer || peer.version === version || popcount(peer.bits ^ word) !== 3) return undefined
-  let a = 0, b = 0
-  for (let i = 14; i >= 0; i--) {
-    const [x, y] = FORMAT_COORDS[i]!
-    a = (a << 1) | +read(x, y)
-    b = (b << 1) | +read(i < 8 ? size - 1 - i : 8, i < 8 ? 8 : size - 7 + i - 8)
-  }
-  const first = nearest(FORMATS, [a]), second = nearest(FORMATS, [b])
+  const [a, b] = readFormats(read, size)
+  const first = nearestFormat(a), second = nearestFormat(b)
   if (!first || !second || first.bits !== second.bits) return undefined
   return { ecc: first.ecc, mask: first.mask,
     distance: Math.min(popcount(first.bits ^ a), popcount(second.bits ^ b)) }

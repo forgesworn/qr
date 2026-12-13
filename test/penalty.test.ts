@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { penalty } from '../src/encode.js'
+import { EC_ORDER, encode, penalty } from '../src/encode.js'
 import { referencePenalty } from './penalty-reference.js'
 
 it('matches literal scoring on random, uniform and periodic grids of every version', () => {
@@ -37,3 +37,23 @@ it('scores finder-like cores once with either or both complete quiet runs, at ev
     }
   }
 })
+
+it('selects the first minimum of all eight explicit masks across versions and levels', () => {
+  for (let version = 1; version <= 40; version++) {
+    for (const ecc of EC_ORDER) {
+      const text = 'QR' + version + ecc
+      const auto = encode(text, { version, ecc })
+      let minimum = Infinity, chosen = -1
+      for (let mask = 0; mask < 8; mask++) {
+        const { modules, size } = encode(text, { version, ecc, mask })
+        const score = referencePenalty(modules, size)
+        if (score < minimum) {
+          minimum = score
+          chosen = mask
+        }
+        if (mask === auto.mask) expect(auto.modules.every((v, i) => v === modules[i])).toBe(true)
+      }
+      expect(auto.mask, 'v' + version + ecc).toBe(chosen)
+    }
+  }
+}, 30000)

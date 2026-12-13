@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.3.18
+
+- Speed up TypeScript encoding with packed mask scoring, a smaller
+  segmentation plan and direct codeword writes. The chosen segments,
+  masks and module grids stay the same. Compare changing payloads with
+  the previous encoder, ZXing-WASM and Paul Miller’s qr.
+- Share format and placement tables across readers. Skip impossible
+  alignment matches earlier and process opaque RGBA pixels in pairs in
+  the video reader.
+- Add `@forgesworn/qr/video` for small browser downloads and a short
+  search on independent camera frames. The new reader uses TypeScript
+  and a separate pixel module. Existing imports keep their behaviour.
+- Compare rejection of message-free patterns with recognition of genuine
+  empty payloads across all four libraries.
+- Add `decodeCompact`, a smaller tree-shaken TypeScript reader with the
+  same inputs and result fields and a shorter recovery search.
+- Retry a small, plausible QR symbol on a shifted threshold grid after
+  other searches fail. The shared picture tests now require the extra
+  photograph and a seeded mirrored recovery in all ports.
+- Score QR masks in packed rows and columns in Rust and WASM. Cache only
+  version patterns and check polynomials. Compare each mask with the
+  original scorer at every version and correction level.
+- Speed up repeated RGBA rows and block thresholds. Add opt-in
+  `preview` and `fast` searches for live video in Rust and WASM. Preview
+  filters static. Fast also limits recovery to shorten slow frame times.
+- Add `retail::Scanner` for repeated camera frames in Rust, diagonal
+  searches and extra thresholds for uneven illumination. Two distinct
+  lines must still agree on the current product.
+- Add a [reproducible comparison](benchmarks/2026-12-13-m4/README.md)
+  with ZXing-WASM, jsQR and Paul Miller’s qr.
+
 ## 0.3.17
 
 - Add `retail::decode` to native Rust for EAN-13, EAN-8, UPC-A and UPC-E.
