@@ -1,56 +1,62 @@
 # @forgesworn/qr
 
-Make and read QR codes in TypeScript, with no dependencies. One small
-package encodes text or bytes into a symbol, renders it as SVG, canvas or
-terminal text, and decodes symbols from camera frames, screenshots and
-photographs. It runs in browsers, workers and Node.
+**Generate QR codes and read them back, entirely on the device.** ForgeSworn QR
+is a TypeScript QR code generator and scanner for browsers, workers and Node.
+Turn text or bytes into an SVG, canvas image or terminal code. Read a screenshot,
+a tilted label or a camera frame without sending pixels to a server.
 
-**Needs:** Node.js 22.13+ or a browser, with Rust and Kotlin builds as well. No network, no money, no account, no Nostr, no Lightning, no runtime dependencies.
+[Try a difficult scan](https://forgesworn.github.io/qr/) ·
+[Read your own image](https://forgesworn.github.io/qr/browser.html#try-it) ·
+[Compare QR libraries](https://forgesworn.github.io/qr/choosing.html) ·
+[API](#api)
 
-```ts
-import { decode, encode, toSvg } from '@forgesworn/qr'
-
-const svg = toSvg(encode('https://example.com/'))        // make one
-const text = decode(ctx.getImageData(0, 0, w, h))?.text  // read one
+```sh
+npm install @forgesworn/qr
 ```
 
-- **Encoder:** versions 1-40, levels L/M/Q/H, and the smallest symbol for
-  your text: numeric, alphanumeric and byte segments are mixed where that
-  saves bits.
-- **Renderers:** an SVG string, any canvas, or half-block text for a
-  terminal.
-- **Decoder:** takes RGBA or greyscale pixels and reads codes that are
-  rotated, tilted, mirrored, light on dark, curved or close up. It returns
-  the text, the raw bytes and where the code is.
-- **Careful by design:** the decoder is built to return nothing rather than
-  a wrong text, which matters for payment links and sign-in codes.
-- **Small and plain:** no runtime dependencies, ESM with types, tree
-  shaking. WebAssembly is available through a separate optional import.
-- **Portable:** Kotlin and Rust ports are in this repository, checked
-  against the same vectors, and [SPEC.md](SPEC.md) with
-  [test vectors](vectors/README.md) lets other languages match it exactly.
+```js
+import { encode, toSvg, decodeModules } from '@forgesworn/qr'
 
-[Documentation](https://forgesworn.github.io/qr/) · [npm](https://www.npmjs.com/package/@forgesworn/qr) · [Releases](https://github.com/forgesworn/qr/releases) · [Choosing QR](docs/CHOOSING.md)
+const ticket = encode('TICKET-0427')
+const svg = toSvg(ticket)
+const read = decodeModules(ticket.modules, ticket.size)
+console.log(read?.text) // TICKET-0427
+```
 
-[Browser demo](https://forgesworn.github.io/qr/browser.html#try-it) · [Kotlin/JVM recipe](https://forgesworn.github.io/qr/kotlin.html) · [Embedded Rust recipe](https://forgesworn.github.io/qr/embedded.html)
+For an image, use `decode(imageData)?.text` with pixels from a canvas.
+[See a complete browser example](https://forgesworn.github.io/qr/browser.html#generate-a-code-and-read-it-back).
 
-Native Rust: [`forgesworn-qr`](https://crates.io/crates/forgesworn-qr) ·
-[Rust API docs](https://docs.rs/forgesworn-qr) · [Rust guide](rust/README.md)
-
-[JSR](https://jsr.io/@forgesworn/qr) · [Kotlin on Maven Central](https://central.sonatype.com/artifact/io.github.forgesworn/qr)
+**Needs** ES modules in a modern browser or Node.js 22.13+. No runtime
+dependencies, network requests, account or API key. WebAssembly is optional.
 
 ## Why use it?
 
-Generate and read codes with the same typed package, process frames locally,
-and choose your own camera UI. The optional WASM backend and tracked sessions
-help with repeated frames; the plain TypeScript entry needs no WASM setup.
-Accuracy takes priority: speed changes must preserve successful regression
-reads and must not introduce incorrect payloads.
+- **Recover more difficult photos.** ForgeSworn QR 0.3.18 read **181 of 184**
+  labelled regression photos exactly with **zero wrong texts**.
+  ZXing-WASM 3.1.9 read 171, jsQR 1.4.0 read 155 and Paul Miller’s qr 0.7.2
+  read 144. All four rejected all 64 standard negatives. [Check the cases and limits](https://forgesworn.github.io/qr/choosing.html#photograph-comparison).
+- **Keep the download small.** If you only need to generate SVGs, import
+  `encode` and `toSvg`. For reading, [`decodeCompact`](#keep-the-browser-download-small)
+  took 16,520 bytes gzipped and read 180 of the 184 photos.
+- **Keep the camera responsive.** Use [`createDecoder()`](#repeated-camera-frames)
+  to follow one code. The separate [video reader](#decode-independent-video-frames-with-a-small-download)
+  measured 16,900 bytes gzipped including WASM and led all three rivals
+  on median and p95 scan time in our [M4 release run](https://github.com/forgesworn/qr/releases/tag/v0.3.18).
+  It read 174 photos. Use full `decode` for difficult stills.
+- **Fit more text into a small symbol.** The encoder mixes numeric,
+  alphanumeric and byte segments to minimise the bit count. It supports QR
+  Code Model 2 versions 1–40 and error correction L, M, Q and H.
 
-This source revision returned the exact text on **181 of 184 reference
-photographs** in both TypeScript and WebAssembly. See
-[choosing a library](docs/CHOOSING.md) for the pinned versions, misses,
-performance trade-offs and commands to repeat the comparison.
+Your app supplies pixels and handles permissions. Each call reads one QR code.
+Compare on your own camera and treat the decoded contents as untrusted input.
+
+[Browser demo](https://forgesworn.github.io/qr/browser.html#try-it) ·
+[npm](https://www.npmjs.com/package/@forgesworn/qr) ·
+[JSR](https://jsr.io/@forgesworn/qr) ·
+[Kotlin/JVM](https://forgesworn.github.io/qr/kotlin.html) ·
+[Native Rust](https://crates.io/crates/forgesworn-qr) ·
+[Embedded Rust without a heap](https://forgesworn.github.io/qr/embedded.html) ·
+[Releases](https://github.com/forgesworn/qr/releases)
 
 ## Contents
 

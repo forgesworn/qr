@@ -35,3 +35,56 @@ footer { max-width: 1160px; margin: auto; border-top: 1px solid #cddbd1; padding
 .qr-demo canvas { max-width: 100%; height: auto; vertical-align: top; }
 .qr-demo output:not([hidden]) { display: block; margin-top: .75rem; overflow-wrap: anywhere; font-family: ui-monospace, monospace; }
 @media (max-width: 600px) { header { padding: 1rem; } main { padding: 2rem 1rem; } nav { gap: .85rem; font-size: .9rem; } th, td { padding: .5rem; } }
+
+/* Keep the first example and the interactive reader together on larger screens. */
+.home main { max-width: 1160px; padding-top: 2.5rem; }
+.home main > :is(p, ul, pre) { max-width: 76ch; }
+.home .eyebrow { color: #11664e; }
+.hero { display: grid; grid-template-columns: 1.28fr 1fr; gap: 4rem; align-items: center; }
+.hero h1 { font-size: clamp(2.65rem, 5vw, 3.85rem); line-height: 1.07; letter-spacing: -.052em; text-wrap: balance; }
+.hero p { font-size: 1.12rem; line-height: 1.6; }
+.hero pre { display: inline-block; max-width: 100%; padding: .75rem 1.2rem; margin: .45rem 0; vertical-align: middle; }
+.hero pre::before { content: '$ '; color: #9bdfba; }
+.hero > div:first-child { min-width: 0; }
+.hero > div:first-child p:last-child { display: flex; gap: 1.4rem; flex-wrap: wrap; align-items: center; font-size: 1rem; font-weight: 650; }
+.hero a:first-child { padding: .7rem 1rem; border-radius: .45rem; color: white; background: #115d48; text-decoration: none; }
+.hero a:first-child:hover { background: #072e24; }
+.hero a:first-child::after { content: ' ↗'; }
+.home table { display: table; max-width: 52rem; font-variant-numeric: tabular-nums; }
+.home tbody tr:first-child { font-weight: 700; color: #0c5c43; background: #ebf6eb; }
+.sample { --mint: #b6f9bd; background: #103a32; color: #fff; padding: 1.5rem; border-radius: 1.2rem; text-align: center; position: relative; }
+.sample-view { padding: .6rem; position: relative; background: radial-gradient(circle, #9adbb952 1px, transparent 1.25px) center / 15px 15px; }
+.sample-view::before { content: ''; position: absolute; inset: 0; pointer-events: none;
+  --mark: linear-gradient(var(--mint) 0 0);
+  background: var(--mark) left top, var(--mark) right top, var(--mark) left bottom, var(--mark) right bottom,
+              var(--mark) left top, var(--mark) right top, var(--mark) left bottom, var(--mark) right bottom;
+  background-size: 1.25rem 2px, 1.25rem 2px, 1.25rem 2px, 1.25rem 2px, 2px 1.25rem, 2px 1.25rem, 2px 1.25rem, 2px 1.25rem;
+  background-repeat: no-repeat; }
+.sample canvas { display: block; margin: auto; width: min(100%, 245px); height: auto; filter: drop-shadow(0 .55rem .6rem #051a1840); }
+.sample-options { margin: 1.25rem auto .8rem; display: flex; justify-content: center; gap: .5rem; }
+.sample button { font: inherit; font-size: .9rem; font-weight: 600; line-height: 1.2; background: transparent; border: 1px solid #7bada1; color: #fff; padding: .65rem .9rem; border-radius: 1.5rem; cursor: pointer; }
+.sample button:hover { border-color: white; }
+.sample button:focus-visible { outline: 2px solid white; outline-offset: 3px; }
+.sample button[aria-pressed=true] { background: var(--mint); border-color: var(--mint); color: #103a32; }
+.sample output { font: .9rem/1.5 ui-monospace, monospace; }
+.sample .success::before { content: '✓ '; color: var(--mint); }
+@media (max-width: 950px) {
+  .hero { gap: 1.5rem; grid-template-columns: 1fr 1fr; }
+  .hero p { font-size: 1rem; }
+  .sample { padding: 1rem; }
+  .sample-options { gap: .35rem; }
+  .sample button { padding: .65rem .6rem; }
+}
+@media (max-width: 760px) {
+  .home main { padding-top: 1rem; }
+  .hero { grid-template-columns: minmax(0, 1fr); gap: .5rem; }
+  .sample { width: 100%; max-width: 30rem; justify-self: center; }
+  .sample canvas { width: min(100%, 196px); }
+  .hero h1 { font-size: clamp(2rem, 9.2vw, 3rem); }
+  .home table { font-size: .85rem; }
+  .home th, .home td { padding: .55rem .28rem; }
+}
+@media (max-width: 370px) {
+  .sample button { font-size: .8rem; padding: .6rem .45rem; }
+  .hero > div:first-child p:last-child { gap: .75rem; font-size: .9rem; }
+}

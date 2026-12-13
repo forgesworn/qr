@@ -24,11 +24,37 @@ for (const width of [1280, 390]) {
       if(!doc.querySelector('link[rel=canonical]')||!doc.querySelector('meta[name=description]'))throw Error(page+' metadata');
       if(titles.has(doc.title))throw Error('duplicate title');titles.add(doc.title);
       const schema=JSON.parse(doc.querySelector('script[type="application/ld+json"]').textContent);
-      if(schema.name!=='@forgesworn/qr')throw Error('schema identity');
+      const names={'embedded.html':'forgesworn-qr-embedded','rust.html':'forgesworn-qr','kotlin.html':'io.github.forgesworn:qr'};
+      if(schema.about.name!==(names[page]??'@forgesworn/qr')||schema.url!==doc.querySelector('link[rel=canonical]').href)throw Error('schema identity '+page);
+      const md=doc.querySelector('link[type="text/markdown"]').getAttribute('href');
+      const markdown=await fetch(md);
+      if(!markdown.ok||!(await markdown.text()).startsWith('# '))throw Error('Markdown '+md);
     }
     if(innerWidth!==${width})throw Error('wrong viewport '+innerWidth);
     if(document.documentElement.scrollWidth>innerWidth+1)throw Error('horizontal page overflow');
     for(const name of ['style.css','icon.svg','llms.txt','llms-full.txt','sitemap.xml'])if(!(await fetch(name)).ok)throw Error('missing '+name);
+    const samplePanel=document.querySelector('.sample');
+    const controls=samplePanel.querySelectorAll('button');
+    if(samplePanel.hidden||controls.length!==3)throw Error('Homepage scanner unavailable');
+    const rendered=new Set();
+    for(const button of controls){
+      button.click();
+      if(button.getAttribute('aria-pressed')!=='true'||samplePanel.querySelectorAll('[aria-pressed=true]').length!==1)throw Error('selection');
+      if(samplePanel.querySelector('output').textContent!=='Read locally · TICKET-0427')throw Error('read failed '+button.textContent);
+      rendered.add(samplePanel.querySelector('canvas').toDataURL());
+    }
+    if(rendered.size!==3)throw Error('duplicate sample images');
+    controls[0].click();
+    const share=new Image();
+    share.src=new URL(document.querySelector('meta[property="og:image"]').content).pathname.split('/').pop();
+    await share.decode();
+    if(share.width!==1200||share.height!==630)throw Error('preview size');
+    const preview=document.createElement('canvas');
+    preview.width=share.width;preview.height=share.height;
+    const painter=preview.getContext('2d');
+    painter.drawImage(share,0,0);
+    const {decode}=await import('./qr-module/index.js');
+    if(decode(painter.getImageData(0,0,share.width,share.height))?.text!=='https://forgesworn.github.io/qr/')throw Error('preview URL');
     const demoFrame=document.createElement('iframe');
     demoFrame.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;opacity:0;pointer-events:none';
     const loaded=new Promise(resolve=>{demoFrame.onload=resolve});
@@ -68,7 +94,7 @@ for (const width of [1280, 390]) {
     file.dispatchEvent(new demoFrame.contentWindow.Event('change'));
     await waitFor(()=>result.hidden&&status.textContent==='No readable QR code found.');
     demoFrame.remove();
-    await fetch('/done',{method:'POST',body:JSON.stringify({ok:true,width:innerWidth,pages:pages.length,title:document.title,demo:'sample, generation and blank upload passed'})});
+    await fetch('/done',{method:'POST',body:JSON.stringify({ok:true,width:innerWidth,pages:pages.length,title:document.title,demo:'tilted, inverted, damaged, link preview, faint sample, generation and blank upload passed'})});
   }catch(error){await fetch('/done',{method:'POST',body:JSON.stringify({ok:false,error:String(error)})})}})();</script>`
   const server = createServer(async (req, res) => {
     try {
@@ -79,7 +105,7 @@ for (const width of [1280, 390]) {
       const name = req.url === '/' ? 'index.html' : req.url.slice(1)
       if (!/^(?:qr-module\/)?[a-zA-Z0-9][a-zA-Z0-9.-]*$/.test(name)) { res.writeHead(404).end(); return }
       let body = await readFile(new URL(name, root))
-      const types = { html: 'text/html', css: 'text/css', svg: 'image/svg+xml', txt: 'text/plain', xml: 'application/xml', js: 'text/javascript', png: 'image/png' }
+      const types = { json: 'application/json', html: 'text/html', css: 'text/css', svg: 'image/svg+xml', txt: 'text/plain', md: 'text/markdown', xml: 'application/xml', js: 'text/javascript', png: 'image/png' }
       res.setHeader('content-type', `${types[name.split('.').pop()] ?? 'application/octet-stream'}; charset=utf-8`)
       if (req.url === '/') body = Buffer.from(body.toString().replace('</body>', `${script}</body>`))
       res.end(body)

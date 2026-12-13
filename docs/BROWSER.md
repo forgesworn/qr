@@ -79,6 +79,29 @@ pairs a short search with a small WebAssembly module. With this option,
 the application provides the module bytes and owns the frame queue.
 Use the tracked scanner above when you want to follow the same code.
 
+## Scan independent frames with a small download
+
+For a stream where each frame might contain a different code, load the
+video module once. This browser example uses a bundler that serves
+`videoUrl` as a static asset. Host that asset with your app for offline use.
+The reader processes the supplied pixels locally.
+
+```ts
+import { loadVideoReader, videoUrl } from '@forgesworn/qr/video'
+
+const response = await fetch(videoUrl)
+if (!response.ok) throw new Error('Could not load the QR pixel module')
+const reader = await loadVideoReader(await response.arrayBuffer())
+
+export function readFrame(frame: ImageData) {
+  return reader.decode(frame)?.text
+}
+```
+
+Call `reader.reset()` between streams to release the previous pixel workspace.
+The video reader can miss small or damaged symbols. Use the main `decode`
+function for a still photo when recovery matters more than speed.
+
 ## Migrate from jsQR
 
 `jsQR(rgba, width, height)?.data` becomes

@@ -1,8 +1,8 @@
 # Specification
 
-This is what every implementation of `@forgesworn/qr` (TypeScript now,
-Kotlin and Rust later) must do, so that the same input gives the same
-symbol byte for byte. `vectors/encode-vectors.json` is the test of it.
+The TypeScript, Kotlin and Rust encoders share this specification so the
+same input produces the same symbol byte for byte. The reference matrices
+are in `vectors/encode-vectors.json`.
 Section numbers refer to ISO/IEC 18004:2015.
 
 ## Input
