@@ -13,12 +13,20 @@ try {
   const archive = join(scratch, packed[0].filename)
   for (const path of ['dist/qr.wasm', 'dist/video.wasm', 'dist/video.js', 'dist/video.d.ts', 'dist/video-manifest.json', 'dist/compact.js', 'dist/compact.d.ts', 'dist/index.d.ts', 'dist/wasm.d.ts',
     'LICENSE', 'README.md', 'SPEC.md', 'llms.txt', 'llms-full.txt',
+    'docs/BROWSER.md', 'docs/KOTLIN.md', 'docs/EMBEDDED.md', 'docs/CHOOSING.md',
     'SECURITY.md', 'THIRD_PARTY_NOTICES.md', 'licenses/RUST-MIT.txt',
     'licenses/COMPILER-BUILTINS.txt', 'licenses/UNICODE-3.0.txt']) {
     assert(packed[0].files.some(f => f.path === path), `Missing package file: ${path}`)
   }
   writeFileSync(join(scratch, 'package.json'), JSON.stringify({ private: true, type: 'module' }))
   execFileSync('npm', ['install', '--ignore-scripts', '--no-audit', '--no-fund', archive], { cwd: scratch, stdio: 'inherit' })
+  // Exercise the copyable example from each discovery surface in the installed package.
+  const example = path => readFileSync(join(root, path), 'utf8').match(/```js\n([\s\S]*?)\n```/)?.[1]
+  const snippet = example('README.md')
+  assert(snippet)
+  for (const path of ['llms.txt', 'docs/index.md']) assert.equal(example(path), snippet)
+  writeFileSync(join(scratch, 'example.mjs'), snippet)
+  assert.equal(execFileSync(process.execPath, ['example.mjs'], { cwd: scratch, encoding: 'utf8' }).trim(), 'TICKET-0427')
   writeFileSync(join(scratch, 'check.mjs'), `
     import { strict as assert } from 'node:assert';
     import { readFile } from 'node:fs/promises';

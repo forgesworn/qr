@@ -1,72 +1,73 @@
-# QR codes that your application controls
+# Generate QR codes. Read the hard ones.
 
-**Generate, render and read QR codes with one dependency-free TypeScript
-package.** Add WebAssembly for faster decoding, or use plain JavaScript. Keep
-your camera interface, your pixels and your deployment under your control.
+**ForgeSworn QR** makes SVGs, canvas images and terminal codes. It reads
+photos, screenshots and camera frames on the device. The TypeScript package
+has no runtime dependencies and makes no network requests.
 
 ```sh
 npm install @forgesworn/qr
 ```
 
-```ts
-import { encode, toSvg, decode } from '@forgesworn/qr'
+[Try your own image](BROWSER.md#try-it) [Quick start](#quick-start)
 
-const svg = toSvg(encode('https://example.com/'))
-const result = decode(imageData) // RGBA or greyscale pixels
-if (result) console.log(result.text)
+<!-- scanner -->
+
+## How many QR codes did we read correctly?
+
+**181 of 184 photos** with the full TypeScript reader. That’s 10 more correct
+reads than ZXing-WASM and 26 more than jsQR on the same photographs.
+Three photos gave no result. None returned the wrong text.
+
+| Reader | Exact | Missed | Wrong text |
+|---|---:|---:|---:|
+| ForgeSworn QR 0.3.18 | 181 | 3 | 0 |
+| ZXing-WASM 3.1.9 | 171 | 12 | 1 |
+| jsQR 1.4.0 | 155 | 18 | 11 |
+| Paul Miller’s qr 0.7.2 | 144 | 32 | 8 |
+
+These labelled photos are regression tests. Results on your camera may differ.
+All four libraries rejected all 64 standard negatives.
+[Compare the readers and inspect the data](CHOOSING.md#photograph-comparison)
+
+## Quick start
+
+Generate a ticket as an SVG and check its contents in Node.js 22.13+ or a
+browser project. This example runs without a camera, a DOM or WebAssembly.
+
+```js
+import { encode, toSvg, decodeModules } from '@forgesworn/qr'
+
+const ticket = encode('TICKET-0427')
+const svg = toSvg(ticket)
+const read = decodeModules(ticket.modules, ticket.size)
+console.log(read?.text) // TICKET-0427
 ```
 
-[Try it in your browser](BROWSER.md#try-it) ·
-[Installation, recipes and API](../README.md) ·
-[Why choose QR?](CHOOSING.md) ·
-[Benchmarks and accuracy](../PERFORMANCE.md) ·
-[GitHub](https://github.com/forgesworn/qr) ·
-[npm](https://www.npmjs.com/package/@forgesworn/qr)
+For a photo, pass the canvas pixels to [`decode`](BROWSER.md).
+A read gives you text, bytes and position. You decide what to do with them.
 
-## Useful from the first import
+## Which QR reader should I use?
 
-- **Make and read:** versions 1–40, all four error-correction levels, text and
-  bytes, optimal mixed segmentation, SVG, canvas and terminal rendering.
-- **Handle difficult frames:** rotated, tilted, mirrored, inverted and damaged
-  codes, with bounded recovery and checks against incorrect payloads.
-- **Scan successive frames:** tracked camera sessions search the previous region
-  first and recover through the full frame when needed. Every call reads fresh
-  pixels; payloads are never cached.
-- **Choose your runtime:** browsers, Web Workers and Node 22.13+, typed ESM,
-  optional WASM through a separate import, JSR for Deno, a native Rust crate and
-  Kotlin/JVM on Maven Central.
-- **Inspect and reproduce:** MIT licence, no runtime dependencies, a detailed
-  specification, shared vectors and public benchmark receipts.
+- **Photos and screenshots** · Start with [`decode`](../README.md#read-an-uploaded-picture-or-a-screenshot) for full recovery on difficult images.
+- **A small JavaScript download** · [`decodeCompact`](../README.md#keep-the-browser-download-small) read 180 of 184 photos at 16,520 bytes gzipped.
+- **A live camera** · [`createDecoder()`](BROWSER.md#read-a-camera-frame) looks near the last code first and reads each frame afresh.
+- **Independent video frames** · [`@forgesworn/qr/video`](../README.md#decode-independent-video-frames-with-a-small-download) trades some recovery for lower latency. The measured download was 16,900 bytes gzipped, including its pixel module.
+- **Batch generation** · [`@forgesworn/qr/wasm`](../README.md#rust-and-webassembly) had the fastest warm encoder in our [M4 comparison](CHOOSING.md#speed-and-trade-offs).
 
-The library does not open a camera, upload frames or require a hosted service.
-Your application supplies pixels and decides what to do with the result.
+The JavaScript readers return one QR Code Model 2 result per call. Your app
+handles camera permissions and the viewfinder. [Compare alternatives](CHOOSING.md#when-another-library-is-a-better-fit)
+if you need several codes at once or other formats.
 
-## Accuracy is the priority
+## From browser to embedded board
 
-The 0.3.15 TypeScript and WebAssembly builds each read **180 of 184 labelled
-reference photographs** with zero text mismatches. The fixture manifest and
-runner let you repeat the check. [See the results and reproduce them](CHOOSING.md#photograph-comparison).
+Use [TypeScript on npm](https://www.npmjs.com/package/@forgesworn/qr) or
+[Deno on JSR](https://jsr.io/@forgesworn/qr), read padded camera frames
+in [Kotlin/JVM](KOTLIN.md), or generate and read codes in [native Rust](../rust/README.md).
+The ports share [test vectors](../vectors/README.md).
 
-## Pick the right tool
+For a display with no heap allocator, [the embedded Rust encoder](EMBEDDED.md)
+makes QR versions 1–8 with 543 bytes of caller-owned buffers.
 
-QR is a good fit for applications that need QR generation and pixel decoding
-without a runtime dependency tree or a prescribed UI. It reads ordinary QR
-Code Model 2, one result per call. Choose a broader barcode library if you need
-other symbologies, or a camera wrapper if you want a complete scanning interface.
-
-## Documentation and distribution
-
-- [Generate and read QR codes in a browser](BROWSER.md)
-- [Decode QR codes from a luminance plane in Kotlin](KOTLIN.md)
-- [Generate QR codes without heap allocation in embedded Rust](EMBEDDED.md)
-- [Full API and integration recipes](../README.md)
-- [Choosing QR and comparing alternatives](CHOOSING.md)
-- [Specification](../SPEC.md)
-- [Performance methodology and results](../PERFORMANCE.md)
-- [Release notes](../CHANGELOG.md)
-- [Security reporting](../SECURITY.md)
-- [Distribution and release verification](DISTRIBUTION.md)
-- [Native Rust crate](https://crates.io/crates/forgesworn-qr) and [Rust API](https://docs.rs/forgesworn-qr)
-- [JSR package](https://jsr.io/@forgesworn/qr) and [Kotlin on Maven Central](https://central.sonatype.com/artifact/io.github.forgesworn/qr)
-- [Concise machine-readable documentation](../llms.txt)
-- [Complete documentation as plain text](../llms-full.txt)
+[API guide](../README.md) · [Installation by platform](DISTRIBUTION.md) ·
+[Specification](../SPEC.md) · [Release notes](../CHANGELOG.md) ·
+[AI documentation index](../llms.txt)

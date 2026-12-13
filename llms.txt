@@ -1,98 +1,51 @@
-# @forgesworn/qr
+# ForgeSworn QR (@forgesworn/qr)
 
-> QR code encoder and decoder with no dependencies, for browsers, workers and Node. Versions 1-40, levels L/M/Q/H, numeric, alphanumeric and byte modes with optimal mixed segmentation, optional UTF-8 ECI, SVG, canvas and terminal output. The decoder reads RGBA or greyscale camera frames, including rotated, tilted, mirrored and inverted codes. Tests compare 148 symbols module for module with an independent encoder, read output back with an independent decoder, require the decoder to read at least as many synthetic distorted frames as that decoder, and hold a floor on a set of 184 real photographs, none of which may decode to the wrong text.
+> Generate QR codes and scan photos, screenshots or camera frames locally in JavaScript and TypeScript. The MIT package has no runtime dependencies. It runs in browsers, Web Workers, Node.js 22.13+ and Deno. WebAssembly is optional.
 
-Needs: Node.js 22.13+ or a browser, with Rust and Kotlin builds as well. No network, no money, no account, no Nostr, no Lightning, no runtime dependencies.
+Use ForgeSworn QR for one QR Code Model 2 symbol per call, versions 1–40, levels L/M/Q/H. The app supplies RGBA or greyscale pixels, controls its camera and validates decoded data. The library makes no network requests. Use a multi-format reader for Data Matrix or Aztec, or a camera wrapper for a ready-made viewfinder.
 
-ESM only, Node.js 22.13+.
+## Install and run
 
-## ForgeSworn ecosystem
-
-- [ForgeSworn library guide](https://forgesworn.dev/llms.txt): Find related libraries, tools and integration guides by task and runtime.
-- [ForgeSworn on GitHub](https://github.com/forgesworn): Browse the organisation’s public repositories.
-- [Project source](https://github.com/forgesworn/qr): Canonical source repository, documentation and release information.
-
-## Install
-
-```bash
+```sh
 npm install @forgesworn/qr
 ```
 
-## API
+```js
+import { encode, toSvg, decodeModules } from '@forgesworn/qr'
 
-- `encode(data: string | Uint8Array, options?: EncodeOptions): QrCode` - options `ecc` ('L'|'M'|'Q'|'H', default 'M'), `version` (1-40), `minVersion`, `mask` (0-7), `mode` ('numeric'|'alphanumeric'|'byte': one segment of that mode; default: the fewest-bits mix of segments), `eci` (boolean, applies when there is a byte segment). Throws `QrCapacityError` (a RangeError) when the data does not fit; a `version` below `minVersion` throws a RangeError.
-- `QrCode` - `{ version, ecc, mask, mode, segments, size, modules }`; `segments` is `{ mode, count }[]` in order and `mode` the widest of them; `modules` is a row-major Uint8Array, 1 = dark, no quiet zone.
-- `isDark(qr, x, y): boolean` - false outside the symbol.
-- `toSvg(qr, { margin = 4, dark = '#000', light = '#fff' | null, title? }): string`
-- `drawCanvas(canvas, qr, { width = 8 px per module, margin = 4, dark, light | null }): void` - any HTMLCanvasElement or OffscreenCanvas; resizes it to width square.
-- `toTerminal(qr, { margin = 4, ink = 'light' | 'dark' }): string` - half-block text; 'light' ink for dark terminal backgrounds.
-- `decode(image: { data, width, height }, { rowStride?, channels?: 1 | 4, inversion?: 'normal' | 'inverted' | 'both' }): DecodeResult | undefined` - data is RGBA (ImageData) or greyscale; result `{ text, bytes, version, ecc, mask, eci, corrected, mirrored, inverted, location, structuredAppend?, fnc1? }`; `text` follows the ECI, else UTF-8, Shift_JIS or Latin-1 by content, and kanji and hanzi segments read as text; `structuredAppend` is `{ index, total, parity }`, `fnc1` is `{ position: 'first' | 'second', applicationIndicator? }`; undefined when no readable code is found.
-- `createDecoder()` - independent reusable camera decoder with `decode(image, options?)` and `reset()`. Tries the previous region first, falls back to the full frame in the same call, reads fresh pixels and never caches payloads. With several codes it favours the previous region; location estimates can differ slightly from stateless decoding.
-- `loadWasm(bytes)` and `wasmUrl` from `@forgesworn/qr/wasm` - optional bundled WebAssembly backend. Caller loads bytes; no automatic fetching. The returned instance has `encode`, `decode`, `decodeModules`, `createDecoder`, `reset`, `dispose`, `memoryBytes`. Camera sessions track independent regions and share native input storage; parent reset forgets their regions and disposal invalidates them. Outputs survive disposal. The packaged ABI 2 module uses host character sets with the same text rules as TypeScript; standalone Rust/default WASM retain their table-free limitations.
-- `decodeModules(modules, size)` - reads a row-major module grid (no quiet zone), straight or mirrored.
-- The decoder is built to return `undefined` rather than a wrong text: a block corrected past the standard's capacity is refused. Work on a frame is capped, but a frame with no code costs more than one with a code, so throttle camera loops.
-
-## Example
-
-```ts
-import { encode, toSvg } from '@forgesworn/qr'
-const svg = toSvg(encode('https://example.com/', { ecc: 'Q' }))
-
-import { decode } from '@forgesworn/qr'
-const text = decode(ctx.getImageData(0, 0, w, h))?.text
+const ticket = encode('TICKET-0427')
+const svg = toSvg(ticket)
+const read = decodeModules(ticket.modules, ticket.size)
+console.log(read?.text) // TICKET-0427
 ```
 
-## Common mistakes
+## Choose an API
 
-- ESM only: `import`, never `require`.
-- `decode` takes pixels (`{ data, width, height }`, RGBA or grey), not an `<img>` or `<video>`: draw to a canvas and pass `getImageData(...)`.
-- `decode` and `decodeModules` return `undefined`, not `null`, when nothing reads; they throw only for arguments that cannot be a picture.
-- `isDark(qr, x, y)`: column then row.
-- `encode` is synchronous; `toSvg` returns a string, not an element.
-- Under an ECI the platform cannot decode, `text` holds U+FFFD for what it cannot read, never a guess; use `bytes` and `eci` there.
-- `modules` has no quiet zone: add 4 modules of margin in your own drawing.
-- Options that shape the symbol (`ecc`, `version`, `mask`, `mode`) go to `encode`; options for how it looks (`margin`, `dark`, `light`, `width`, `title`) go to the renderer.
-- Throttle camera loops to a few scans a second.
+- [TypeScript API and examples](https://forgesworn.github.io/qr/guide.md) — ESM only. Use `encode(textOrBytes, { ecc: 'M' })` with `toSvg`, `drawCanvas` or `toTerminal`. Catch `QrCapacityError` when the input cannot fit. The module grid has no quiet zone.
+- [Scan a photo, screenshot or canvas](https://forgesworn.github.io/qr/browser.md) — Pass `decode(imageData)` pixels. Use `result.text`, `result.bytes` and `result.location`. A miss returns `undefined`. An empty string can be valid. Decode PNG or JPEG into pixels first.
+- [Camera tracking](https://forgesworn.github.io/qr/browser.md#read-a-camera-frame) — Reuse `createDecoder()` per stream. Call `scanner.decode(frame)` and reset when switching cameras. Previous positions guide searches. Each read uses the new pixels.
+- [Small JavaScript bundle](https://forgesworn.github.io/qr/guide.md#keep-the-browser-download-small) — Import `decodeCompact` from the main package for a shorter recovery search without WASM.
+- [Low-latency independent frames](https://forgesworn.github.io/qr/guide.md#decode-independent-video-frames-with-a-small-download) — Import `loadVideoReader` and `videoUrl` from `@forgesworn/qr/video`. Supply the matching video.wasm bytes once and call `reader.decode(frame)`.
+- [WASM encoder and decoder](https://forgesworn.github.io/qr/guide.md#rust-and-webassembly) — Import `loadWasm` and `wasmUrl` from `@forgesworn/qr/wasm`. Supply qr.wasm bytes. Full recovery is the default. Preview and fast can miss damaged codes. Dispose the instance when finished.
+- [Migrate from jsQR or qrcode](https://forgesworn.github.io/qr/guide.md#migrating-from-another-library) — Input, output, location and inversion options.
 
-## Recipes and migration
+## Evidence and limits
 
-The README has integration recipes (SVG, canvas and PNG download, terminal, custom drawing, payment links, bytes, capacity errors, camera scanning, uploaded images, workers, Node, greyscale planes) and tables for migrating from `qrcode`, `qrcode-generator`, `jsQR` and camera-wrapping scanners.
+- [ForgeSworn QR vs ZXing-WASM, jsQR and Paul Miller’s qr](https://forgesworn.github.io/qr/choosing.md) — In 0.3.18, full TypeScript and full WASM each read 181 of 184 regression photos exactly with zero wrong texts. ZXing-WASM 3.1.9 read 171, jsQR 1.4.0 read 155 and Miller 0.7.2 read 144. All rejected 64 standard negatives.
+- [Release measurements in JSON](https://forgesworn.github.io/qr/qr-0.3.18-m4.json) — Compact read 180 photos at 16,520 bytes gzipped. Video read 174 at 16,900 bytes including WASM. Video led all three rivals on median and p95 scan times in the measured M4 Max Node and Chrome workloads. Results depend on device, images and build.
+- [Method and earlier runs](https://github.com/forgesworn/qr/blob/v0.3.18/benchmarks/2026-12-13-m4/UPDATE.md) — Tests, inputs, bundle settings, encoder results and known misses.
 
-## Choosing this library
+## Packages and platforms
 
-The package handles QR Code Model 2 generation and pixel decoding, typed ESM,
-local processing without runtime dependencies, optional WASM and tracked camera
-sessions. It returns one result per call. The application supplies camera
-capture and UI. Native Rust has narrower character-set support than the packaged
-WASM adapter.
+- [Installation and provenance](https://forgesworn.github.io/qr/distribution.md) — npm and JSR share the TypeScript API. For Deno use `deno add jsr:@forgesworn/qr`.
+- [Kotlin/JVM](https://forgesworn.github.io/qr/kotlin.md) — Maven Central `io.github.forgesworn:qr`, package `dev.forgesworn.qr`, JVM 17 and Kotlin standard library. Decode a padded luminance plane.
+- [Native Rust](https://forgesworn.github.io/qr/rust.md) — `cargo add forgesworn-qr` for generation and decoding. See character-set limitations and the separate retail EAN/UPC reader.
+- [Embedded Rust and ESP32](https://forgesworn.github.io/qr/embedded.md) — `cargo add forgesworn-qr-embedded` for allocation-free no_std encoding only, QR versions 1–8. Caller buffers total 543 bytes by default or 1,063 bytes with optimal text planning. Stack usage is additional.
 
-The 0.3.15 TypeScript and WASM builds each read 180 of 184 labelled regression
-photographs with zero text mismatches. ZXing-WASM 3.1.7 read 171 and read one
-image that ForgeSworn missed. The [comparison page](https://forgesworn.github.io/qr/choosing.html#photograph-comparison)
-has reproduction steps, known misses and timing trade-offs.
+## Optional
 
-## Docs
-
-- [Documentation site](https://forgesworn.github.io/qr/): public entry point
-- [Browser demo and TypeScript recipe](https://forgesworn.github.io/qr/browser.html): generate a QR code, decode camera pixels and migrate from jsQR
-- [Kotlin/JVM recipe](https://forgesworn.github.io/qr/kotlin.html): decode a padded camera luminance plane
-- [Embedded Rust recipe](https://forgesworn.github.io/qr/embedded.html): encode a QR code with fixed buffers on ESP32
-- [Choosing QR](https://forgesworn.github.io/qr/choosing.html): use cases, evidence and limits
-- [Full plain-text documentation](https://forgesworn.github.io/qr/llms-full.txt): generated from the same guide and specification
-- [Benchmarks](https://forgesworn.github.io/qr/performance.html): pinned inputs, versions and results
-- [Distribution](https://forgesworn.github.io/qr/distribution.html): actual publication channels and installation
-- [Security](https://forgesworn.github.io/qr/security.html): reporting and application boundaries
-
-- [README](https://github.com/forgesworn/qr/blob/main/README.md): recipes, the full API, common mistakes and migration tables
-- [SPEC](https://github.com/forgesworn/qr/blob/main/SPEC.md): exact encoder behaviour for ports, and the decoder's pipeline
-- [Vectors](https://github.com/forgesworn/qr/blob/main/vectors/README.md): what a port in another language checks itself against
-
-## Native Rust
-
-- [crates.io package](https://crates.io/crates/forgesworn-qr): `forgesworn-qr` 0.3.16, Rust 1.96+, no runtime dependencies.
-- [Rust API documentation](https://docs.rs/forgesworn-qr): native API, examples and character-set limits.
-- [Rust guide](https://github.com/forgesworn/qr/blob/main/rust/README.md): application entry points, pixel layout, input and resource contracts.
-- [Embedded encoder crate](https://crates.io/crates/forgesworn-qr-embedded): `forgesworn-qr-embedded` 0.1.1, allocation-free `no_std` encoding for versions 1–8, 543 bytes of caller buffers in the default configuration. Rust 1.87+.
-- Kotlin is available as self-contained source under `kotlin/core/src/main/kotlin` and on Maven Central as `io.github.forgesworn:qr:0.3.16`. It requires JVM 17 and the Kotlin standard library. Imports use `dev.forgesworn.qr`.
-- Use `deno add jsr:@forgesworn/qr@0.3.16` in a Deno project. JSR provides the same TypeScript API and the optional `jsr:@forgesworn/qr@0.3.16/wasm` entry point.
-- The library publishes matching versions on npm, JSR, crates.io and Maven Central. JSR 0.3.1 was a packaging fix for library 0.3.0, and JSR 0.3.0 was yanked. See the distribution guide for provenance, signing and release verification.
+- [Full plain-text documentation](https://forgesworn.github.io/qr/llms-full.txt)
+- [Specification](https://forgesworn.github.io/qr/spec.md)
+- [Security and reporting](https://forgesworn.github.io/qr/security.md)
+- [Source and conformance vectors](https://github.com/forgesworn/qr)
+- [ForgeSworn library guide](https://forgesworn.dev/llms.txt)
