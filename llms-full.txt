@@ -1,4 +1,4 @@
-# @forgesworn/qr 0.3.17
+# @forgesworn/qr 0.3.18
 
 Canonical documentation: https://forgesworn.github.io/qr/
 Generated from the versioned repository documents.
@@ -87,11 +87,11 @@ the version; changes are listed in [CHANGELOG.md](https://github.com/forgesworn/
 JSR uses the same TypeScript API, including the optional WASM entry point:
 
 ```ts
-import { encode, toSvg } from 'jsr:@forgesworn/qr@0.3.17'
-import { loadWasm, wasmUrl } from 'jsr:@forgesworn/qr@0.3.17/wasm'
+import { encode, toSvg } from 'jsr:@forgesworn/qr@0.3.18'
+import { loadWasm, wasmUrl } from 'jsr:@forgesworn/qr@0.3.18/wasm'
 ```
 
-For Deno projects, `deno add jsr:@forgesworn/qr@0.3.17` adds the package to your
+For Deno projects, `deno add jsr:@forgesworn/qr@0.3.18` adds the package to your
 configuration. Continue to use npm for the ordinary Node/bundler installation.
 See [distribution](https://github.com/forgesworn/qr/blob/main/docs/DISTRIBUTION.md) for registry publication status and
 verification.
@@ -317,7 +317,7 @@ full search, including curved-symbol recovery. See the
 
 ### Decode independent video frames with a small download
 
-The unreleased `@forgesworn/qr/video` entry combines a short TypeScript search
+The `@forgesworn/qr/video` entry combines a short TypeScript search
 with a 3,635-byte WebAssembly module for pixel processing. Load it once
 per worker and pass it frames synchronously. The same image, stride and
 polarity options as `decode` apply.
@@ -840,7 +840,7 @@ For the Maven Central distribution, configure Gradle with:
 
 ```kotlin
 repositories { mavenCentral() }
-dependencies { implementation("io.github.forgesworn:qr:0.3.17") }
+dependencies { implementation("io.github.forgesworn:qr:0.3.18") }
 ```
 
 See [distribution](https://github.com/forgesworn/qr/blob/main/docs/DISTRIBUTION.md) for publication status. The Maven group
@@ -870,7 +870,7 @@ vectors. Beyond them, its decoder was compared with the TypeScript on 603
 pictures kept outside this repository, each at four quarter turns: the
 same payload, the same location to the last bit and the same counted work
 on all 2,412 in that earlier qualification. Install the native crate with
-`cargo add forgesworn-qr@0.3.17`; see the [Rust guide](https://github.com/forgesworn/qr/blob/main/rust/README.md) and
+`cargo add forgesworn-qr@0.3.18`; see the [Rust guide](https://github.com/forgesworn/qr/blob/main/rust/README.md) and
 [API documentation](https://docs.rs/forgesworn-qr) for its input contracts.
 
 The npm package includes an optional WebAssembly backend, imported separately
@@ -946,8 +946,9 @@ TypeScript and time it.
 is a separate, allocation-free `no_std` encoder for versions 1–8, with 543 bytes
 of caller buffers and optional optimal text planning. It shares this
 specification, standard tables and encoder conformance vectors. It has its own
-version lifecycle, starting at 0.1.0. The embedded guide documents installation,
-the API, measured savings and board-testing scope.
+version lifecycle. Install [0.1.1 from crates.io](https://crates.io/crates/forgesworn-qr-embedded/0.1.1)
+with `cargo add forgesworn-qr-embedded@0.1.1`. The embedded guide covers the
+API, measured savings and board-testing scope.
 
 ## Development
 
@@ -1066,7 +1067,7 @@ The result includes text, bytes and location, or is `undefined` when no code
 reads. For a complete camera example with permission handling and cleanup,
 see the [camera recipe](https://github.com/forgesworn/qr/blob/main/README.md#scan-with-the-camera).
 
-For independent frames, the unreleased
+For independent frames, the
 [video reader](https://github.com/forgesworn/qr/blob/main/README.md#decode-independent-video-frames-with-a-small-download)
 pairs a short search with a small WebAssembly module. With this option,
 the application provides the module bytes and owns the frame queue.
@@ -1095,7 +1096,7 @@ Add the dependency from Maven Central in Gradle.
 
 ```kotlin
 repositories { mavenCentral() }
-dependencies { implementation("io.github.forgesworn:qr:0.3.17") }
+dependencies { implementation("io.github.forgesworn:qr:0.3.18") }
 ```
 
 ## Run a round trip with a padded luminance plane
@@ -1424,6 +1425,7 @@ packaging-only fix for the 0.3.0 library.
 | [JSR](https://jsr.io/@forgesworn/qr) | TypeScript sources, generated API documentation and optional WASM |
 | [Maven Central](https://central.sonatype.com/artifact/io.github.forgesworn/qr) | Kotlin/JVM 17 library, sources and API documentation; Kotlin standard library required |
 | [crates.io](https://crates.io/crates/forgesworn-qr) | Native Rust source crate, no runtime dependencies, Rust 1.96+ |
+| [Embedded Rust](https://crates.io/crates/forgesworn-qr-embedded) | Independently versioned, allocation-free `no_std` encoder for QR versions 1–8, Rust 1.87+ |
 | [docs.rs](https://docs.rs/forgesworn-qr) | Rust API documentation and tested usage examples |
 
 CDNs are third-party delivery services. Pin an exact version for production and
@@ -1433,28 +1435,27 @@ The library itself never fetches an asset automatically.
 ## Install and pin
 
 ```sh
-npm install --save-exact @forgesworn/qr@0.3.17
-# Equivalent: pnpm add --save-exact @forgesworn/qr@0.3.17
-# Equivalent: yarn add --exact @forgesworn/qr@0.3.17
+npm install --save-exact @forgesworn/qr@0.3.18
+# Equivalent: pnpm add --save-exact @forgesworn/qr@0.3.18
+# Equivalent: yarn add --exact @forgesworn/qr@0.3.18
 ```
 
 Use `import` with Node 22.13+ or an ES2022-capable browser/bundler. The ordinary
 entry point has no WebAssembly initialisation requirement. Import the optional
 backend from `@forgesworn/qr/wasm` and supply the bundled module bytes explicitly.
 
-The source branch also includes an unreleased `@forgesworn/qr/video`
-entry. It loads its own `video.wasm` asset. The npm consumer and the
-staged JSR consumer check both binaries independently.
+For `@forgesworn/qr/video`, supply the bytes of its own `video.wasm` asset.
+The npm and JSR consumer tests check both binaries independently.
 
 ## JSR installation
 
 ```sh
-deno add jsr:@forgesworn/qr@0.3.17
+deno add jsr:@forgesworn/qr@0.3.18
 ```
 
 ```ts
-import { encode, decode } from 'jsr:@forgesworn/qr@0.3.17'
-import { loadWasm, wasmUrl } from 'jsr:@forgesworn/qr@0.3.17/wasm'
+import { encode, decode } from 'jsr:@forgesworn/qr@0.3.18'
+import { loadWasm, wasmUrl } from 'jsr:@forgesworn/qr@0.3.18/wasm'
 ```
 
 The JSR package has the same API as npm. Supply WASM bytes explicitly when using
@@ -1469,7 +1470,7 @@ For Kotlin with Gradle:
 
 ```kotlin
 repositories { mavenCentral() }
-dependencies { implementation("io.github.forgesworn:qr:0.3.17") }
+dependencies { implementation("io.github.forgesworn:qr:0.3.18") }
 ```
 
 Import `dev.forgesworn.qr.*`. JVM 17 is required; only the Kotlin standard
@@ -1483,7 +1484,7 @@ under `META-INF/third-party/`. The documentation site serves the
 ## Native Rust
 
 ```sh
-cargo add forgesworn-qr@0.3.17
+cargo add forgesworn-qr@0.3.18
 ```
 
 See the [Rust guide](https://github.com/forgesworn/qr/blob/main/rust/README.md) for API contracts, pixel layout and
@@ -1527,6 +1528,10 @@ The trusted publisher is registered for `forgesworn/qr`, workflow
 a crate. This checks registry authentication without releasing another version.
 
 ## Embedded Rust encoder
+
+```sh
+cargo add forgesworn-qr-embedded@0.1.1
+```
 
 `forgesworn-qr-embedded` is a separate, dependency-free `no_std` crate under
 `rust/embedded`, with its own version and `embedded-v` release tags.

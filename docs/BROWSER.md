@@ -73,7 +73,7 @@ The result includes text, bytes and location, or is `undefined` when no code
 reads. For a complete camera example with permission handling and cleanup,
 see the [camera recipe](../README.md#scan-with-the-camera).
 
-For independent frames, the unreleased
+For independent frames, the
 [video reader](../README.md#decode-independent-video-frames-with-a-small-download)
 pairs a short search with a small WebAssembly module. With this option,
 the application provides the module bytes and owns the frame queue.
