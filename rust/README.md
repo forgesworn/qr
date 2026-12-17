@@ -36,6 +36,33 @@ limits each search to 72 maps and two second looks. It can also miss
 curved or damaged symbols. Keep `decode::decode` for still pictures and
 any frame that needs the full search.
 
+### Live QR frames
+
+Keep one `decode::Scanner` per stream. Supply a camera Y plane directly
+when available. Packed Y is borrowed without a copy. Padded Y and RGBA
+reuse conversion storage. Supported processors use NEON or AVX2 for RGBA.
+The decoder still allocates working memory for the search itself.
+
+```rust
+use forgesworn_qr::decode::{Inversion, Scanner};
+
+let mut reader = Scanner::default();
+let y_plane = vec![230; 320 * 240];
+let result = reader.decode(&y_plane, 320, 240, 1, 320, Inversion::Both);
+assert!(result.is_none());
+assert!(!reader.used_full_search());
+reader.reset();
+```
+
+After a miss, a steady frame gets full recovery. Continued misses space
+out further full searches to once every eight frames. A full success on
+a difficult symbol keeps full search active while the image stays steady.
+Each call examines new pixels. A change in dimensions or inversion starts a
+new sequence. Invalid input clears the scanner. Reset when switching cameras.
+This API has no camera permissions or capture code.
+
+### Retail frames
+
 Use `retail::decode` to read EAN-13, EAN-8, UPC-A and UPC-E from 8-bit
 greyscale pixels. Its row stride is in bytes. `Reading::gtin14` returns the
 canonical 14-digit catalogue key, expanding UPC-E before padding.
@@ -55,7 +82,7 @@ for building its tables. Forced masks bypass the pattern cache.
 ## API and input contracts
 
 The supported application entry points are `encode::encode`,
-`decode::decode`, `decode::decode_preview`, `decode::decode_fast`,
+`decode::decode`, `decode::decode_preview`, `decode::decode_fast`, `decode::Scanner`,
 `symbol::decode_modules`, `retail::decode`, `retail::Scanner`, `render::to_svg` and
 `render::to_terminal`, together with their option and result types.
 Version 0.3 is a pre-1.0 release: breaking API changes require a new minor
@@ -84,11 +111,16 @@ to their environment.
 
 ## Character sets and WebAssembly
 
-Native Rust and the default standalone WebAssembly build contain no character
-tables. Kanji and most ECI text follow the
-[SPEC platform-without-tables rules](https://github.com/forgesworn/qr/blob/main/SPEC.md);
-Hanzi symbols are refused. Payload bytes and decoded text are distinct fields;
-do not assume every supported byte sequence has decoded Unicode text.
+The default build carries no character tables. It refuses hanzi symbols
+and uses the [specified fallbacks](https://github.com/forgesworn/qr/blob/main/SPEC.md)
+for kanji and unavailable ECIs. Payload bytes and text are distinct fields.
+
+Enable the optional `native-text` Cargo feature in this source revision
+for Japanese Shift_JIS byte runs and kanji, Chinese QR hanzi, single-byte
+ECIs and UTF-16. Its tables occupy 39,936 bytes before linking. The hanzi
+table validates QR mode cells only. General GB 18030 byte runs, Big5 and
+EUC-KR still use the documented fallback. This feature adds no dependency
+and has no effect on WebAssembly.
 
 The `host-text` feature is for the packaged JavaScript WebAssembly adapter. On
 WebAssembly it requires that adapter's text-decoding import; it is not a

@@ -3,7 +3,7 @@
 //! with their module centres moved onto the edges the picture shows, sampling
 //! grey rather than black and white.
 
-use crate::binarise::{threshold_at, thresholds, Luminance, Thresholds};
+use crate::binarise::{threshold_at, thresholds, Plane, Raster, Thresholds};
 use crate::locate::Work;
 use crate::place::{Location, Point};
 use crate::symbol::{read_symbol, read_version, Ecc, Payload, FORMATS, FORMAT_COORDS};
@@ -126,7 +126,7 @@ pub fn keep(list: &mut Vec<Candidate>, candidate: Candidate) {
 /// Darkness at a picture point: positive for dark, from the grey against the
 /// binariser's threshold.
 struct Probe<'a> {
-    image: &'a Luminance,
+    image: Plane<'a>,
     t: &'a Thresholds,
     inverted: bool,
 }
@@ -583,26 +583,26 @@ fn mesh(location: &Location, probe: &Probe, work: Option<&mut Work>, late: bool,
 /// Reads one candidate again; the result must keep its selected level and mask.
 /// Ordinary candidates already have agreeing format copies. With `strict`, the
 /// newly sampled copies must also agree, including for deferred candidates.
-pub fn second_look(image: &Luminance, t: &Thresholds, candidate: &Candidate, work: Option<&mut Work>, strict: bool) -> Option<Payload> {
-    second_look_with_late(image, t, candidate, work, strict, false)
+pub fn second_look(image: &Raster<impl std::ops::Deref<Target = [u8]>>, t: &Thresholds, candidate: &Candidate, work: Option<&mut Work>, strict: bool) -> Option<Payload> {
+    second_look_with_late(&image.plane(), t, candidate, work, strict, false)
 }
 
-pub(crate) fn second_look_with_late(image: &Luminance, t: &Thresholds, candidate: &Candidate, work: Option<&mut Work>, strict: bool, late: bool) -> Option<Payload> {
+pub(crate) fn second_look_with_late(image: &Plane, t: &Thresholds, candidate: &Candidate, work: Option<&mut Work>, strict: bool, late: bool) -> Option<Payload> {
     second_look_collect(image, t, candidate, work, strict, late, None)
 }
 
-pub(crate) fn second_look_collect(image: &Luminance, t: &Thresholds, candidate: &Candidate, work: Option<&mut Work>, strict: bool, late: bool, collect_mesh: Option<&mut Vec<u8>>) -> Option<Payload> {
+pub(crate) fn second_look_collect(image: &Plane, t: &Thresholds, candidate: &Candidate, work: Option<&mut Work>, strict: bool, late: bool, collect_mesh: Option<&mut Vec<u8>>) -> Option<Payload> {
     second_look_collect_final(image, t, candidate, work, strict, late, collect_mesh, None)
 }
 
 /// Move the already-read failed final grid only when an alternate is available.
-pub(crate) fn second_look_collect_final(image: &Luminance, t: &Thresholds, candidate: &Candidate, work: Option<&mut Work>, strict: bool, late: bool, collect_mesh: Option<&mut Vec<u8>>, collect_final: Option<&mut Option<Vec<u8>>>) -> Option<Payload> {
+pub(crate) fn second_look_collect_final(image: &Plane, t: &Thresholds, candidate: &Candidate, work: Option<&mut Work>, strict: bool, late: bool, collect_mesh: Option<&mut Vec<u8>>, collect_final: Option<&mut Option<Vec<u8>>>) -> Option<Payload> {
     second_look_collect_quadratic(image, t, candidate, work, strict, late, collect_mesh, collect_final, None)
 }
 
-pub(crate) fn second_look_collect_quadratic(image: &Luminance, t: &Thresholds, candidate: &Candidate, work: Option<&mut Work>, strict: bool, late: bool, collect_mesh: Option<&mut Vec<u8>>, collect_final: Option<&mut Option<Vec<u8>>>, quadratic: Option<&mut Option<QuadraticMesh>>) -> Option<Payload> {
+pub(crate) fn second_look_collect_quadratic(image: &Plane, t: &Thresholds, candidate: &Candidate, work: Option<&mut Work>, strict: bool, late: bool, collect_mesh: Option<&mut Vec<u8>>, collect_final: Option<&mut Option<Vec<u8>>>, quadratic: Option<&mut Option<QuadraticMesh>>) -> Option<Payload> {
     let (inverted, mirrored) = (candidate.inverted, candidate.mirrored);
-    let probe = Probe { image, t, inverted };
+    let probe = Probe { image: image.plane(), t, inverted };
     // 0. From version 7, the map bent onto the alignment patterns it can find.
     let map = mesh(&candidate.location, &probe, work, late, quadratic).unwrap_or(Map::Plain(candidate.location.matrix));
     let size = candidate.location.size;
@@ -716,7 +716,7 @@ fn quadratic_weights(c: &[u8], x: f64, y: f64) -> [f64; 9] {
 }
 
 /// Read once from retained measured nodes after all earlier paths have failed.
-pub(crate) fn read_quadratic_mesh(image: &Luminance, candidate: &Candidate, mesh: &QuadraticMesh) -> Option<(Payload, bool)> {
+pub(crate) fn read_quadratic_mesh(image: &Plane, candidate: &Candidate, mesh: &QuadraticMesh) -> Option<(Payload, bool)> {
     let size = mesh.location.size;
     let version = (size - 17) / 4;
     let c = *ALIGNMENT_CENTRES.get(version.checked_sub(1)?)?;
@@ -763,7 +763,7 @@ pub(crate) fn read_quadratic_mesh(image: &Luminance, candidate: &Candidate, mesh
         }
     }
     let levels = thresholds(image);
-    let probe = Probe { image, t: &levels, inverted: candidate.inverted };
+    let probe = Probe { image: image.plane(), t: &levels, inverted: candidate.inverted };
     let mut modules = vec![0u8; size * size];
     let axes: Vec<[f64; 3]> = (0..size).map(|i| quadratic_axis(c, i as f64)).collect();
     for y in 0..size {

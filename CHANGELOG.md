@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Native Rust can borrow packed luminance directly and convert RGBA with
+  NEON or AVX2. The optional `decode::Scanner` chooses one search per frame.
+- Enable `native-text` for QR kanji and hanzi, Shift_JIS, single-byte
+  ECIs and UTF-16. Default builds retain their table-free behaviour.
+
 ## 0.3.19
 
 - Try tilted, inverted and damaged QR codes in the [live browser demo](https://forgesworn.github.io/qr/). All three examples run locally.

@@ -2,10 +2,13 @@
 //! unmasking, de-interleaving, Reed-Solomon, and the segments (SPEC.md decoder
 //! steps 6 and 7).
 //!
-//! Native/default builds follow SPEC.md for a platform without character-set
+//! Table-free builds follow SPEC.md for a platform without character-set
 //! decoders: ECI 26, 1, 3, 27, 170 and 23 are handled here. Packaged WASM uses
 //! the `host-text` feature to ask its host during segment parsing. `bytes`
 //! never depends on a character set.
+
+#[cfg(all(feature = "native-text", not(target_arch = "wasm32")))]
+mod native;
 
 use crate::tables::{ALIGNMENT_CENTRES, EC_BLOCKS};
 use std::sync::OnceLock;
@@ -842,7 +845,7 @@ fn parse(data: &[u8], version: usize) -> Option<Parsed> {
                 // value outside the GB2312 rows or on a cell the editions disagree on, rejects the symbol.
                 //
                 // The reference ports also refuse a pair their GB 18030 decoder makes nothing of (an
-                // empty GB2312 cell). This port has no such decoder and cannot tell, so with
+                // empty GB2312 cell). The table-free build cannot tell, so with
                 // `HANZI` false it refuses every hanzi symbol sooner than read one they would not.
                 if !HANZI {
                     return None;
@@ -906,7 +909,7 @@ fn parse(data: &[u8], version: usize) -> Option<Parsed> {
     Some(Parsed { text, bytes: out, eci, structured_append, fnc1 })
 }
 
-// Native/default builds have no character-set tables beyond Windows 1252.
+// Table-free builds have no character-set tables beyond Windows 1252.
 // The packaged WASM feature asks its host while parsing each individual run.
 #[cfg(all(target_arch = "wasm32", feature = "host-text"))]
 #[link(wasm_import_module = "qr_text")]
@@ -927,7 +930,10 @@ fn host_text(kind: u32, value: u32, bytes: &[u8]) -> Option<String> {
         output.truncate(count as usize);
         String::from_utf8(output).ok()
     }
-    #[cfg(not(all(target_arch = "wasm32", feature = "host-text")))]
+    #[cfg(all(not(target_arch = "wasm32"), feature = "native-text"))]
+    { native::text(kind, value, bytes) }
+    #[cfg(any(all(target_arch = "wasm32", not(feature = "host-text")),
+              all(not(target_arch = "wasm32"), not(feature = "native-text"))))]
     {
         let _ = (kind, value, bytes);
         None
@@ -938,7 +944,8 @@ fn host_text(kind: u32, value: u32, bytes: &[u8]) -> Option<String> {
 /// an empty GB2312 cell cannot be told from a character, and the reference
 /// ports refuse a symbol that holds one. A host that can check the pairs may
 /// turn this on once the port gives it the means.
-const HANZI: bool = cfg!(all(target_arch = "wasm32", feature = "host-text"));
+const HANZI: bool = cfg!(any(all(target_arch = "wasm32", feature = "host-text"),
+    all(not(target_arch = "wasm32"), feature = "native-text")));
 
 /// A kanji-mode character through the host, or U+FFFD without Shift_JIS.
 fn kanji_text(sjis: u32) -> String {
@@ -1090,9 +1097,8 @@ fn unread(eci: u32, bytes: &[u8]) -> String {
 }
 
 /// ECI 26 is UTF-8; 3 and 1 are Latin-1; 27, 170 and 23 by hand. Every other
-/// ECI is a set this port lacks, and is not guessed at (`unread`). With no
-/// ECI, valid UTF-8 is UTF-8, else Latin-1; the Shift_JIS rule for that case
-/// needs a Shift_JIS decoder and, with none, ends in Latin-1 all the same.
+/// ECI uses the selected character support, falling back to `unread`.
+/// Without an ECI, try UTF-8, then the Shift_JIS heuristic, then Latin-1.
 fn decode_run(run: &Run) -> String {
     if let Some(text) = &run.fixed {
         return text.clone();
@@ -1197,6 +1203,33 @@ mod tests {
             bits.push(0);
         }
         bits.chunks(8).map(|c| c.iter().fold(0u8, |a, &b| (a << 1) | b)).collect()
+    }
+
+    #[cfg(all(feature = "native-text", not(target_arch = "wasm32")))]
+    #[test]
+    fn native_text_matches_the_complete_shared_character_fixture() {
+        use sha2::{Digest, Sha256};
+        // SHA-256 of the UTF-8 strings in test/charsets.json. No external
+        // fixture files are needed to exercise these checks in a packed crate.
+        let hash = |s: &str| format!("{:x}", Sha256::digest(s.as_bytes()));
+        let mut kanji = String::new();
+        let mut hanzi = String::new();
+        for v in 0..8192 {
+            let k = parse(&words(&[(8, 4), (1, 8), (v, 13)]), 1).unwrap();
+            kanji.push_str(&k.text);
+            match parse(&words(&[(13, 4), (1, 4), (1, 8), (v, 13)]), 1) {
+                Some(h) => hanzi.push_str(&h.text),
+                None => hanzi.push('\0'),
+            }
+        }
+        assert_eq!(hash(&kanji), "8ea98780c28f05cda0e9b9a319e6d5338035f1b8ddd10203d509b7822560adc1");
+        assert_eq!(hash(&hanzi), "85f6421e7f1bf911ed66a3072c2bdda97e332d2889dc4f940818c7d16889d416");
+        let mut single = String::new();
+        let data: Vec<u8> = (0..=255).collect();
+        for eci in [4,5,6,7,8,9,10,11,12,13,15,16,17,18,21,22,23,24,27,170] {
+            single.push_str(&from_eci(eci, &data).unwrap());
+        }
+        assert_eq!(hash(&single), "69ee89e57f527eb50f0d40acdf46d1241d1c626a0b7a18feb1b8e2449a866399");
     }
 
     fn alnum(c: char) -> u32 {

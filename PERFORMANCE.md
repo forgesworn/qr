@@ -1,5 +1,16 @@
 # Performance and verification
 
+## Native Rust camera decoding
+
+The [17 December M1 comparison](benchmarks/native/README.md) tested
+adaptive scanning and direct luminance input. With optional `native-text`,
+full search returned 181 correct texts from 184 labelled photographs,
+up from 168. The fast search returned 174, up from 161. On a second
+identical frame the adaptive scanner reached 181. The fast RGBA median
+fell by 11.8% and 15.2% across two runs. Full search was variable and
+its RGBA p95 increased. See the report for executable sizes, limitations
+and the separate iPhone replay protocol.
+
 ## M4 Max comparison with ZXing-WASM, jsQR and Paul Miller’s qr
 
 The [13 December follow-up](benchmarks/2026-12-13-m4/UPDATE.md)

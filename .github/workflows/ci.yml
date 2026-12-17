@@ -75,6 +75,11 @@ jobs:
           java-version: 17
       - run: npm ci
       - run: npm run fetch-photos
+      - name: Verify native text tables and adaptive camera reads
+        run: |
+          node scripts/native-text.mjs --check
+          rustup toolchain install 1.96.0 --profile minimal
+          cargo +1.96.0 test --manifest-path rust/Cargo.toml --locked --release --features native-text --test conformance native_camera_photos -- --ignored
       - run: npx vitest run test/photos.test.ts --maxWorkers=1
       - run: ./gradlew test --console=plain --no-daemon --max-workers=2 --tests dev.forgesworn.qr.PhotosTest
         working-directory: kotlin
@@ -99,6 +104,7 @@ jobs:
       - run: rustup toolchain install 1.96.0 --profile minimal --target wasm32-unknown-unknown
       - run: rustup override set 1.96.0
       - run: cargo test --locked --all-features
+      - run: cargo test --locked --test conformance symbols
       - name: Verify the published Rust crate and API documentation
         run: |
           cargo package --locked

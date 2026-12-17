@@ -1,11 +1,25 @@
 //! Greyscale, binarisation, inversion and reduction (SPEC.md decoder steps 1, 2 and 9).
 
+mod rgba;
+use std::ops::Deref;
+
 /// A picture of one byte a pixel, row by row.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Image {
-    pub data: Vec<u8>,
+pub struct Raster<T> {
+    pub data: T,
     pub width: usize,
     pub height: usize,
+}
+
+/// An owned picture.
+pub type Image = Raster<Vec<u8>>;
+/// A packed view, valid only while the caller owns the pixels.
+pub(crate) type Plane<'a> = Raster<&'a [u8]>;
+
+impl<T: Deref<Target = [u8]>> Raster<T> {
+    pub(crate) fn plane(&self) -> Plane<'_> {
+        Plane { data: &self.data, width: self.width, height: self.height }
+    }
 }
 
 /// Greyscale: 0 black to 255 white.
@@ -20,11 +34,16 @@ const MIN_DYNAMIC_RANGE: i32 = 24;
 /// stride in pixels. Alpha is blended onto white and truncated.
 pub fn to_luminance(data: &[u8], width: usize, height: usize, channels: usize, row_stride: usize) -> Luminance {
     let mut out = vec![0u8; width * height];
+    fill_luminance(data, width, height, channels, row_stride, &mut out);
+    Image { data: out, width, height }
+}
+
+pub(crate) fn fill_luminance(data: &[u8], width: usize, height: usize, channels: usize, row_stride: usize, out: &mut [u8]) {
     if channels == 1 {
         for y in 0..height {
             out[y * width..(y + 1) * width].copy_from_slice(&data[y * row_stride..y * row_stride + width]);
         }
-        return Image { data: out, width, height };
+        return;
     }
     for y in 0..height {
         // Rendered codes and flat backgrounds often repeat an entire row.
@@ -35,15 +54,8 @@ pub fn to_luminance(data: &[u8], width: usize, height: usize, channels: usize, r
             out.copy_within((y - 1) * width..y * width, y * width);
             continue;
         }
-        for x in 0..width {
-            let i = (y * row_stride + x) * 4;
-            let a = data[i + 3] as u32;
-            let grey = (data[i] as u32 * 77 + data[i + 1] as u32 * 150 + data[i + 2] as u32 * 29) >> 8;
-            let blended = if a == 255 { grey } else { (grey * a + 255 * (255 - a)) / 255 };
-            out[y * width + x] = blended as u8;
-        }
+        rgba::row(&data[start..start + width * 4], &mut out[y * width..(y + 1) * width]);
     }
-    Image { data: out, width, height }
 }
 
 fn identical_rows(a: &[u8], b: &[u8]) -> bool {
@@ -92,7 +104,7 @@ pub struct BlockLevels {
 /// A block's level is its mean, or for a flat block (range at most 24) half
 /// its minimum, raised to its earlier neighbours' level when its minimum is
 /// below that. `None` under 40 pixels a side, where one global threshold serves.
-pub fn level_blocks(image: &Luminance) -> Option<BlockLevels> {
+pub fn level_blocks(image: &Raster<impl Deref<Target = [u8]>>) -> Option<BlockLevels> {
     let (data, width, height) = (&image.data, image.width, image.height);
     if width < 40 || height < 40 {
         return None;
@@ -153,12 +165,12 @@ pub fn level_blocks(image: &Luminance) -> Option<BlockLevels> {
     Some(BlockLevels { across, down, levels, flats, flat, picture_min, picture_max })
 }
 
-pub fn thresholds(image: &Luminance) -> Thresholds {
+pub fn thresholds(image: &Raster<impl Deref<Target = [u8]>>) -> Thresholds {
     thresholds_from(image, level_blocks(image).as_ref())
 }
 
 /// `thresholds` from the picture's `level_blocks`, for a caller that has them.
-pub(crate) fn thresholds_from(image: &Luminance, blocks: Option<&BlockLevels>) -> Thresholds {
+pub(crate) fn thresholds_from(image: &Raster<impl Deref<Target = [u8]>>, blocks: Option<&BlockLevels>) -> Thresholds {
     let Some(blocks) = blocks else {
         let mut min = 255i32;
         let mut max = 0i32;
@@ -201,7 +213,7 @@ pub(crate) fn thresholds_from(image: &Luminance, blocks: Option<&BlockLevels>) -
 /// threshold puts any of its block's 64 pixels on the other side, as the
 /// binary picture would be the same; in particular without both a flat block
 /// and over 24 levels of range in the picture.
-pub fn contrast_thresholds(image: &Luminance, blocks: &BlockLevels) -> Option<Thresholds> {
+pub fn contrast_thresholds(image: &Raster<impl Deref<Target = [u8]>>, blocks: &BlockLevels) -> Option<Thresholds> {
     let (data, width, height) = (&image.data, image.width, image.height);
     let (across, down, levels, flats) = (blocks.across, blocks.down, &blocks.levels, &blocks.flats);
     if !blocks.flat || blocks.picture_max - blocks.picture_min <= MIN_DYNAMIC_RANGE {
@@ -257,13 +269,13 @@ pub fn contrast_thresholds(image: &Luminance, blocks: &BlockLevels) -> Option<Th
 }
 
 /// Invert luminance before thresholding: flat-block background estimates depend on polarity.
-pub fn invert_luminance(image: &Luminance) -> Luminance {
+pub fn invert_luminance(image: &Raster<impl Deref<Target = [u8]>>) -> Luminance {
     Image { data: image.data.iter().map(|&v| 255 - v).collect(), width: image.width, height: image.height }
 }
 
 /// 1 where a pixel is at or below its threshold. A pixel is a whole number,
 /// so that is exactly when it is under the next whole number above it.
-pub fn binarise(image: &Luminance, t: &Thresholds) -> BitImage {
+pub fn binarise(image: &Raster<impl Deref<Target = [u8]>>, t: &Thresholds) -> BitImage {
     let (data, width, height) = (&image.data, image.width, image.height);
     let mut out = vec![0u8; width * height];
     if width < 40 || height < 40 {
@@ -300,7 +312,7 @@ pub fn invert(image: &BitImage) -> BitImage {
 
 /// The picture shrunk by `f`: `floor(width / f)` by `floor(height / f)`, each
 /// pixel `(sum + floor(f * f / 2)) div (f * f)` of the square it covers.
-pub fn shrink(image: &Luminance, f: usize) -> Luminance {
+pub fn shrink(image: &Raster<impl Deref<Target = [u8]>>, f: usize) -> Luminance {
     let width = image.width / f;
     let height = image.height / f;
     let mut out = vec![0u8; width * height];
@@ -327,7 +339,7 @@ pub fn shrink(image: &Luminance, f: usize) -> Luminance {
 }
 
 /// Bilinear enlargement by an integer factor, with pixel centres at i + 0.5.
-pub fn enlarge(image: &Luminance, f: usize) -> Luminance {
+pub fn enlarge(image: &Raster<impl Deref<Target = [u8]>>, f: usize) -> Luminance {
     if f == 4 && image.width > 0 && image.height > 0 {
         return enlarge_four(image);
     }
@@ -354,7 +366,7 @@ pub fn enlarge(image: &Luminance, f: usize) -> Luminance {
 
 /// At 4x, both interior weights are eighths. Keep two horizontal rows in
 /// eighths and round only after both interpolations.
-fn enlarge_four(image: &Luminance) -> Luminance {
+fn enlarge_four(image: &Raster<impl Deref<Target = [u8]>>) -> Luminance {
     let width = image.width * 4;
     let height = image.height * 4;
     let mut data = vec![0u8; width * height];
@@ -423,13 +435,13 @@ fn quads<T: Copy + Into<u16>>(data: &[T], width: usize, height: usize) -> Vec<u1
 /// `shrink` for the factors 2, 4 and 8 from one pass: 2x2 sums, then sums of
 /// those, each made when first asked for.
 pub struct Reductions<'a> {
-    image: &'a Luminance,
+    image: Plane<'a>,
     sums: [Option<Vec<u16>>; 3],
 }
 
 impl<'a> Reductions<'a> {
-    pub fn new(image: &'a Luminance) -> Self {
-        Reductions { image, sums: [None, None, None] }
+    pub fn new(image: &'a Raster<impl Deref<Target = [u8]>>) -> Self {
+        Reductions { image: image.plane(), sums: [None, None, None] }
     }
 
     fn level(&mut self, n: usize) {
@@ -437,7 +449,7 @@ impl<'a> Reductions<'a> {
             return;
         }
         let s = if n == 0 {
-            quads(&self.image.data, self.image.width, self.image.height)
+            quads(self.image.data, self.image.width, self.image.height)
         } else {
             self.level(n - 1);
             let f = 1usize << n;

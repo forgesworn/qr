@@ -23,6 +23,7 @@ pub const MIN_REDUCED: usize = 21;
 
 /// The finder candidates found in a binarised picture and in its inverse, at both tolerances.
 fn candidates(luminance: &Luminance) -> u32 {
+    let luminance = &luminance.plane();
     let t = thresholds(luminance);
     let bits: BitImage = binarise(luminance, &t);
     // The inverse changes colour where the picture does, so one set of edges serves both.

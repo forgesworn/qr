@@ -3,9 +3,11 @@
 
 mod fast;
 mod interference;
+mod scanner;
+pub use scanner::Scanner;
 use std::rc::Rc;
 
-use crate::binarise::{binarise, contrast_thresholds, enlarge, invert, invert_luminance, level_blocks, shrink, thresholds, thresholds_from, to_luminance, BitImage, BlockLevels, Luminance, Reductions, Thresholds};
+use crate::binarise::{binarise, contrast_thresholds, enlarge, invert, invert_luminance, level_blocks, shrink, thresholds, thresholds_from, fill_luminance, BitImage, BlockLevels, Plane, Reductions, Thresholds};
 use crate::locate::{find_finders, Edges, Finder, Work};
 use crate::place::{estimate_size, finder_triples, locate, locate_corners, Location, Point};
 use crate::refine::{agreement, agreement_read, format_agrees, keep, read_quadratic_mesh, single_format_agreement, second_look_collect, second_look_collect_quadratic, sized, Candidate, QuadraticMesh, SECOND_LOOKS};
@@ -147,15 +149,35 @@ pub fn decode_fast(data: &[u8], width: usize, height: usize, channels: usize, ro
 pub(crate) enum Search { Full, Preview, Fast }
 
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn decode_frame(data: &[u8], width: usize, height: usize, channels: usize, row_stride: usize, inversion: Inversion, mut work: Option<&mut Work>, search: Search) -> Option<Reading> {
-    if (channels != 1 && channels != 4) || width == 0 || height == 0 || row_stride < width {
+pub(crate) fn decode_frame(data: &[u8], width: usize, height: usize, channels: usize, row_stride: usize, inversion: Inversion, work: Option<&mut Work>, search: Search) -> Option<Reading> {
+    let mut scratch = Vec::new();
+    let luminance = prepare(data, width, height, channels, row_stride, &mut scratch)?;
+    search_plane(luminance, inversion, work, search)
+}
+
+/// Validate the last visible byte before borrowing or allocating. Packed Y
+/// planes can include unrelated trailing data such as the chroma planes.
+fn prepare<'a>(data: &'a [u8], width: usize, height: usize, channels: usize,
+    row_stride: usize, scratch: &'a mut Vec<u8>) -> Option<Plane<'a>> {
+    if !matches!(channels, 1 | 4) || width == 0 || height == 0 || row_stride < width {
         return None;
     }
     let last = row_stride.checked_mul(height - 1)?.checked_add(width)?;
-    if data.len() < last.checked_mul(channels)? {
-        return None;
+    let data = data.get(..last.checked_mul(channels)?)?;
+    if channels == 1 && row_stride == width {
+        return Some(Plane { data, width, height });
     }
-    let luminance = to_luminance(data, width, height, channels, row_stride);
+    if scratch.capacity() < width * height {
+        *scratch = vec![0; width * height];
+    } else {
+        scratch.resize(width * height, 0);
+    }
+    fill_luminance(data, width, height, channels, row_stride, scratch);
+    Some(Plane { data: scratch, width, height })
+}
+
+fn search_plane(luminance: Plane<'_>, inversion: Inversion, mut work: Option<&mut Work>, search: Search) -> Option<Reading> {
+    let (width, height) = (luminance.width, luminance.height);
     if search != Search::Full && interference::interference(&luminance) { return None; }
     if search == Search::Fast { return fast::search(&luminance, inversion, work); }
     let mut budget = Budget { maps: MAX_MAPS, second: SECOND_LOOKS as u32, here: MAX_MAPS, ..Budget::default() };
@@ -179,7 +201,7 @@ pub(crate) fn decode_frame(data: &[u8], width: usize, height: usize, channels: u
         }
         budget.here = REDUCED_MAPS;
         let reduced = shrunk.get(f);
-        if let Some(found) = look(&reduced, inversion, f, &mut budget, work.as_deref_mut(), false) {
+        if let Some(found) = look(&reduced.plane(), inversion, f, &mut budget, work.as_deref_mut(), false) {
             return Some(found);
         }
     }
@@ -188,7 +210,7 @@ pub(crate) fn decode_frame(data: &[u8], width: usize, height: usize, channels: u
     if inversion != Inversion::Normal && budget.maps > 0 && budget.inverted_fallback {
         budget.here = REDUCED_MAPS;
         let inverse = inverse_luminance.insert(invert_luminance(&luminance));
-        if let Some(mut found) = look_with_hints(inverse, Inversion::Normal, 1, &mut budget, work.as_deref_mut(), true, None, None, Some(&mut inverse_curvature), true) {
+        if let Some(mut found) = look_with_hints(&inverse.plane(), Inversion::Normal, 1, &mut budget, work.as_deref_mut(), true, None, None, Some(&mut inverse_curvature), true) {
             found.inverted = true;
             return Some(found);
         }
@@ -197,12 +219,13 @@ pub(crate) fn decode_frame(data: &[u8], width: usize, height: usize, channels: u
             if budget.maps == 0 || budget.here == 0 { break; }
             if width / f < MIN_REDUCED || height / f < MIN_REDUCED { continue; }
             let reduced = inverse_shrunk.get(f);
-            if let Some(mut found) = look_with_hints(&reduced, Inversion::Normal, f, &mut budget, work.as_deref_mut(), true, None, None, None, true) {
+            if let Some(mut found) = look_with_hints(&reduced.plane(), Inversion::Normal, f, &mut budget, work.as_deref_mut(), true, None, None, None, true) {
                 found.inverted = true;
                 return Some(found);
             }
         }
     }
+    let inverse_luminance = inverse_luminance.as_ref().map(|image| image.plane());
     if let Some(found) = recover(&luminance, &hints, &mut budget, work.as_deref_mut()) { return Some(found); }
     if let Some(found) = recover_overflow(&luminance, &overflow, &mut budget, work.as_deref_mut()) { return Some(found); }
     if let Some(found) = recover_curvature(&luminance, &curvature, &mut budget, work.as_deref_mut(), false) { return Some(found); }
@@ -224,7 +247,7 @@ pub(crate) fn decode_frame(data: &[u8], width: usize, height: usize, channels: u
     if let Some(found) = recover_contrast_thresholds(&luminance, &budget, inversion) { return Some(found); }
     if budget.intermediate_reduction && width.min(height) >= MIN_REDUCED * INTERMEDIATE_REDUCTION {
         let mut retry = Budget { maps: REDUCED_MAPS, second: 1, here: REDUCED_MAPS, ..Budget::default() };
-        if let Some(found) = look(&shrink(&luminance, INTERMEDIATE_REDUCTION), inversion, INTERMEDIATE_REDUCTION, &mut retry, None, false) {
+        if let Some(found) = look(&shrink(&luminance, INTERMEDIATE_REDUCTION).plane(), inversion, INTERMEDIATE_REDUCTION, &mut retry, None, false) {
             return Some(found);
         }
     }
@@ -233,7 +256,7 @@ pub(crate) fn decode_frame(data: &[u8], width: usize, height: usize, channels: u
 }
 
 /// Shift the threshold grid by half a block without adding contrast at the edges.
-fn recover_shifted_grid(image: &Luminance, inversion: Inversion) -> Option<Reading> {
+fn recover_shifted_grid(image: &Plane, inversion: Inversion) -> Option<Reading> {
     let width = image.width + 8;
     let height = image.height + 8;
     let mut data = vec![0; width * height];
@@ -245,7 +268,7 @@ fn recover_shifted_grid(image: &Luminance, inversion: Inversion) -> Option<Readi
         row[width - 4..].fill(source[image.width - 1]);
     }
     let mut retry = Budget { maps: REDUCED_MAPS, second: 1, here: REDUCED_MAPS, ..Budget::default() };
-    let mut found = look(&Luminance { data, width, height }, inversion, 1, &mut retry, None, true)?;
+    let mut found = look(&Plane { data: &data, width, height }, inversion, 1, &mut retry, None, true)?;
     let shift = |p: Point| Point { x: p.x - 4.0, y: p.y - 4.0 };
     let old = found.location;
     found.location = Place { top_left: shift(old.top_left), top_right: shift(old.top_right),
@@ -257,11 +280,11 @@ fn recover_shifted_grid(image: &Luminance, inversion: Inversion) -> Option<Readi
 /// shrunk by `f` (1 for the picture itself). At reduced size a read counts
 /// only if its format copies agree on its level and mask, and locations are
 /// given in full-picture coordinates.
-fn look(luminance: &Luminance, inversion: Inversion, f: usize, budget: &mut Budget, work: Option<&mut Work>, strict_override: bool) -> Option<Reading> {
+fn look(luminance: &Plane, inversion: Inversion, f: usize, budget: &mut Budget, work: Option<&mut Work>, strict_override: bool) -> Option<Reading> {
     look_with_hints(luminance, inversion, f, budget, work, strict_override, None, None, None, false)
 }
 
-fn look_with_hints(luminance: &Luminance, inversion: Inversion, f: usize, budget: &mut Budget, work: Option<&mut Work>, strict_override: bool, hints: Option<&mut Vec<Hint>>, overflow: Option<&mut Vec<Overflow>>, curvature: Option<&mut Vec<Candidate>>, public_inverse: bool) -> Option<Reading> {
+fn look_with_hints(luminance: &Plane, inversion: Inversion, f: usize, budget: &mut Budget, work: Option<&mut Work>, strict_override: bool, hints: Option<&mut Vec<Hint>>, overflow: Option<&mut Vec<Overflow>>, curvature: Option<&mut Vec<Candidate>>, public_inverse: bool) -> Option<Reading> {
     let levels = if f == 1 && !strict_override {
         // The full-size block levels stay with the frame for the terminal contrast-threshold search.
         let blocks = level_blocks(luminance);
@@ -278,7 +301,7 @@ fn look_with_hints(luminance: &Luminance, inversion: Inversion, f: usize, budget
 
 /// `look_with_hints` with its thresholds given.
 #[allow(clippy::too_many_arguments)]
-fn look_levels(luminance: &Luminance, levels: &Thresholds, inversion: Inversion, f: usize, budget: &mut Budget, mut work: Option<&mut Work>, strict_override: bool, mut hints: Option<&mut Vec<Hint>>, mut overflow: Option<&mut Vec<Overflow>>, mut curvature: Option<&mut Vec<Candidate>>, public_inverse: bool) -> Option<Reading> {
+fn look_levels(luminance: &Plane, levels: &Thresholds, inversion: Inversion, f: usize, budget: &mut Budget, mut work: Option<&mut Work>, strict_override: bool, mut hints: Option<&mut Vec<Hint>>, mut overflow: Option<&mut Vec<Overflow>>, mut curvature: Option<&mut Vec<Candidate>>, public_inverse: bool) -> Option<Reading> {
     if levels.uniform { return None; }
     let bits = binarise(luminance, levels);
     let strict = f > 1 || strict_override;
@@ -318,7 +341,7 @@ fn look_levels(luminance: &Luminance, levels: &Thresholds, inversion: Inversion,
 }
 
 #[cfg(test)]
-fn look_reference(luminance: &Luminance, inversion: Inversion, f: usize, budget: &mut Budget, mut work: Option<&mut Work>, strict_override: bool) -> Option<Reading> {
+fn look_reference(luminance: &Plane, inversion: Inversion, f: usize, budget: &mut Budget, mut work: Option<&mut Work>, strict_override: bool) -> Option<Reading> {
     let levels = thresholds(luminance);
     if f == 1 && !strict_override {
         budget.inverted_fallback = levels.inverted_fallback;
@@ -570,7 +593,7 @@ fn collect_hint(image: &BitImage, location: &Location, modules: &[u8], triple: &
 }
 
 /// Retry only saved version hints, after every existing search has failed.
-fn recover(luminance: &Luminance, hints: &[Hint], budget: &mut Budget, mut work: Option<&mut Work>) -> Option<Reading> {
+fn recover(luminance: &Plane, hints: &[Hint], budget: &mut Budget, mut work: Option<&mut Work>) -> Option<Reading> {
     if hints.is_empty() || budget.maps == 0 { return None; }
     let levels = thresholds(luminance);
     if levels.uniform { return None; }
@@ -610,7 +633,7 @@ fn same_triple(a: &[Finder; 3], b: &[Finder; 3]) -> bool {
 }
 
 /// Probe already-ranked overflow only after the ordinary and version searches.
-fn recover_overflow(luminance: &Luminance, overflow: &[Overflow], budget: &mut Budget, mut work: Option<&mut Work>) -> Option<Reading> {
+fn recover_overflow(luminance: &Plane, overflow: &[Overflow], budget: &mut Budget, mut work: Option<&mut Work>) -> Option<Reading> {
     if overflow.is_empty() || budget.maps == 0 { return None; }
     let levels = thresholds(luminance);
     if levels.uniform { return None; }
@@ -712,7 +735,7 @@ fn alternate_hypothesis(a: &Candidate, b: &Candidate) -> bool {
 
 /// Queues and attempt history do not change during a second look. The same
 /// alternative can be selected before it, but the grid is moved only on failure.
-fn alternate_second_look(luminance: &Luminance, levels: &crate::binarise::Thresholds, candidate: &Candidate,
+fn alternate_second_look(luminance: &Plane, levels: &crate::binarise::Thresholds, candidate: &Candidate,
     budget: &mut Budget, work: Option<&mut Work>, inverse_luminance: bool, alternatives: &[Candidate],
     collect_mesh: Option<&mut Vec<u8>>) -> Option<Payload> {
     if let Some(slot) = budget.alternate.as_mut() {
@@ -803,7 +826,7 @@ fn recover_rediscovered_grid(budget: &Budget) -> Option<Reading> {
 }
 
 /// One terminal read from the first fully measured sparse late mesh.
-fn recover_quadratic_mesh(luminance: &Luminance, inverse: Option<&Luminance>, budget: &Budget) -> Option<Reading> {
+fn recover_quadratic_mesh(luminance: &Plane, inverse: Option<&Plane>, budget: &Budget) -> Option<Reading> {
     let (candidate, inverse_luminance, mesh) = budget.quadratic.as_ref()?;
     let image = if *inverse_luminance { inverse? } else { luminance };
     let (payload, mirrored) = read_quadratic_mesh(image, candidate, mesh)?;
@@ -812,17 +835,17 @@ fn recover_quadratic_mesh(luminance: &Luminance, inverse: Option<&Luminance>, bu
 }
 
 /// One separately bounded ordinary search after four-times-axis enlargement.
-fn recover_low_resolution(luminance: &Luminance, inverse: Option<&Luminance>, budget: &Budget, inversion: Inversion) -> Option<Reading> {
+fn recover_low_resolution(luminance: &Plane, inverse: Option<&Plane>, budget: &Budget, inversion: Inversion) -> Option<Reading> {
     if !budget.low_resolution || budget.quadratic.is_some() || luminance.width * luminance.height > 512 * 512 { return None; }
     let mut retry = Budget { maps: LOW_RESOLUTION_MAPS, second: 1,
         here: LOW_RESOLUTION_MAPS, ..Budget::default() };
     retry.here = LOW_RESOLUTION_MAPS;
-    if let Some(found) = look(&enlarge(luminance, 4), inversion, 1, &mut retry, None, false) {
+    if let Some(found) = look(&enlarge(luminance, 4).plane(), inversion, 1, &mut retry, None, false) {
         return Some(scale_low_resolution(found, false));
     }
     if let Some(inverse) = inverse {
         retry.here = LOW_RESOLUTION_MAPS;
-        if let Some(found) = look(&enlarge(inverse, 4), Inversion::Normal, 1, &mut retry, None, false) {
+        if let Some(found) = look(&enlarge(inverse, 4).plane(), Inversion::Normal, 1, &mut retry, None, false) {
             return Some(scale_low_resolution(found, true));
         }
     }
@@ -835,7 +858,7 @@ fn recover_low_resolution(luminance: &Luminance, inverse: Option<&Luminance>, bu
 /// sizes. It runs only when that moves a pixel to the other side of its
 /// threshold, with its own maps and second look, and adds nothing to the Work
 /// counts.
-fn recover_contrast_thresholds(luminance: &Luminance, budget: &Budget, inversion: Inversion) -> Option<Reading> {
+fn recover_contrast_thresholds(luminance: &Plane, budget: &Budget, inversion: Inversion) -> Option<Reading> {
     let levels = contrast_thresholds(luminance, budget.blocks.as_ref()?)?;
     let mut retry = Budget { maps: CONTRAST_MAPS, second: 1, here: CONTRAST_MAPS, ..Budget::default() };
     look_levels(luminance, &levels, inversion, 1, &mut retry, None, true, None, None, None, false)
@@ -868,7 +891,7 @@ fn recover_alternate_grid(budget: &Budget) -> Option<Reading> {
 }
 
 /// Keep only failed meshed reads, with their original public location and polarity.
-fn mesh_attempt(luminance: &Luminance, levels: &crate::binarise::Thresholds, candidate: &Candidate, budget: &mut Budget, work: Option<&mut Work>, strict: bool, late: bool, f: usize, public_inverse: bool, alternatives: &[Candidate]) -> Option<Payload> {
+fn mesh_attempt(luminance: &Plane, levels: &crate::binarise::Thresholds, candidate: &Candidate, budget: &mut Budget, work: Option<&mut Work>, strict: bool, late: bool, f: usize, public_inverse: bool, alternatives: &[Candidate]) -> Option<Payload> {
     remember_attempt(budget, candidate, f, public_inverse, late);
     let mut modules = Vec::new();
     let collect = if budget.mesh_grids.len() < SECOND_LOOKS { Some(&mut modules) } else { None };
@@ -903,7 +926,7 @@ fn recover_mesh_grids(grids: &[MeshGrid]) -> Option<Reading> {
 }
 
 /// Try deferred curvature candidates only after all previous recovery paths.
-fn recover_curvature(luminance: &Luminance, candidates: &[Candidate], budget: &mut Budget, mut work: Option<&mut Work>, public_inverse: bool) -> Option<Reading> {
+fn recover_curvature(luminance: &Plane, candidates: &[Candidate], budget: &mut Budget, mut work: Option<&mut Work>, public_inverse: bool) -> Option<Reading> {
     if candidates.is_empty() || budget.second == 0 { return None; }
     let levels = thresholds(luminance);
     for candidate in candidates {
@@ -919,7 +942,7 @@ fn recover_curvature(luminance: &Luminance, candidates: &[Candidate], budget: &m
 
 /// After all existing paths fail, try one retained curvature map that has not
 /// already had a second look at full size on the same luminance basis.
-fn recover_unattempted_curvature(luminance: &Luminance, inverse: Option<&Luminance>, candidates: &[Candidate], inverse_candidates: &[Candidate], budget: &mut Budget, mut work: Option<&mut Work>) -> Option<Reading> {
+fn recover_unattempted_curvature(luminance: &Plane, inverse: Option<&Plane>, candidates: &[Candidate], inverse_candidates: &[Candidate], budget: &mut Budget, mut work: Option<&mut Work>) -> Option<Reading> {
     if budget.second != 0 { return None; }
     for (image, queue, inverse_luminance) in [(Some(luminance), candidates, false), (inverse, inverse_candidates, true)] {
         let Some(image) = image else { continue; };
@@ -948,7 +971,7 @@ fn recover_unattempted_curvature(luminance: &Luminance, inverse: Option<&Luminan
 }
 
 /// One final strict read of the retained conflicting-format map.
-fn recover_header_conflict(luminance: &Luminance, inverse: Option<&Luminance>, candidates: &[Candidate], inverse_candidates: &[Candidate], budget: &mut Budget, mut work: Option<&mut Work>) -> Option<Reading> {
+fn recover_header_conflict(luminance: &Plane, inverse: Option<&Plane>, candidates: &[Candidate], inverse_candidates: &[Candidate], budget: &mut Budget, mut work: Option<&mut Work>) -> Option<Reading> {
     let retained = budget.conflict.as_ref()?;
     let inverse_luminance = retained.inverse_luminance;
     let image = if inverse_luminance { inverse? } else { luminance };
@@ -973,7 +996,7 @@ fn recover_header_conflict(luminance: &Luminance, inverse: Option<&Luminance>, c
 }
 
 /// Give one retained ordinary-only map the late frozen-anchor pass.
-fn recover_ordinary_curvature(luminance: &Luminance, inverse: Option<&Luminance>, candidates: &[Candidate], inverse_candidates: &[Candidate], budget: &mut Budget, mut work: Option<&mut Work>) -> Option<Reading> {
+fn recover_ordinary_curvature(luminance: &Plane, inverse: Option<&Plane>, candidates: &[Candidate], inverse_candidates: &[Candidate], budget: &mut Budget, mut work: Option<&mut Work>) -> Option<Reading> {
     for (image, queue, inverse_luminance) in [(Some(luminance), candidates, false), (inverse, inverse_candidates, true)] {
         let Some(image) = image else { continue; };
         for candidate in queue {
@@ -1002,7 +1025,7 @@ fn recover_ordinary_curvature(luminance: &Luminance, inverse: Option<&Luminance>
 }
 
 /// One final late refinement of the first qualified version-peer map.
-fn recover_version_peer(luminance: &Luminance, inverse: Option<&Luminance>, candidates: &[Candidate], inverse_candidates: &[Candidate], budget: &mut Budget, mut work: Option<&mut Work>) -> Option<Reading> {
+fn recover_version_peer(luminance: &Plane, inverse: Option<&Plane>, candidates: &[Candidate], inverse_candidates: &[Candidate], budget: &mut Budget, mut work: Option<&mut Work>) -> Option<Reading> {
     let retained = budget.version_peer.as_ref()?;
     let candidate = retained.candidate.clone();
     let inverse_luminance = retained.inverse_luminance;
@@ -1152,7 +1175,7 @@ mod strict_format_tests {
 
     #[test]
     fn recovery_without_maps_or_hints_preserves_budget_and_work() {
-        let luminance = to_luminance(&[255; 64], 8, 8, 1, 8);
+        let luminance = Plane { data: &[255; 64], width: 8, height: 8 };
         let finder = Finder { x: 2.0, y: 2.0, module_size: 1.0, count: 1 };
         let hint = Hint { triple: [finder; 3], size: 177, inverted: false };
         let mut budget = Budget { maps: 0, here: 9, second: 3, ..Budget::default() };
@@ -1438,9 +1461,9 @@ mod exhausted_budget_tests {
             let mut reference_budget = budget(maps, here);
             let mut work = Work::default();
             let mut reference_work = Work::default();
-            let reading = look(&image, Inversion::Both, 1, &mut b, Some(&mut work), false)
+            let reading = look(&image.plane(), Inversion::Both, 1, &mut b, Some(&mut work), false)
                 .expect("production look must recover through its retained second-look queue");
-            let reference = look_reference(&image, Inversion::Both, 1, &mut reference_budget, Some(&mut reference_work), false)
+            let reference = look_reference(&image.plane(), Inversion::Both, 1, &mut reference_budget, Some(&mut reference_work), false)
                 .expect("original look must also recover");
             assert_eq!(reading, reference);
             assert_eq!(reading.payload.text, "https://example.com/m/conformance0123456789abcdefghijklmnopqrs");

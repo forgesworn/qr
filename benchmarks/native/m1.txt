@@ -1,0 +1,42 @@
+Apple M1, macOS arm64, 17 December 2026
+Original source 163df9862a3d7be06d16d61dca75521378242341
+Candidate Rust source hash d223909a9cb9ac0f1d6f286bd351fea2ebf2c7c935a4568e6e00fa49e341670e (scripts/wasm-source.mjs)
+0737444d632b841cd085c3dbc2f71cadda9dc9e37e0a77ddd4e10f519df566c1  rust/src/symbol/hanzi.bin
+d943a69e7a33e04d39051cfe2a6d793504a88736bdfebe752cb39db560c5e4d2  rust/src/symbol/single.bin
+ae8fab25f4b26d50474cd3ed689d45c4901603a86984ff2f88266eb7c0d84db0  rust/src/symbol/sjis.bin
+rustc 1.96.0 (ac68faa20 2026-05-25)
+binary: rustc
+commit-hash: ac68faa20c58cbccd01ee7208bf3b6e93a7d7f96
+commit-date: 2026-05-25
+host: aarch64-apple-darwin
+release: 1.96.0
+LLVM version: 22.1.2
+  534304 baseline
+__TEXT	__DATA	__OBJC	others	dec	hex
+475136	16384	0	4295016448	4295507968	100084000
+  534288 lean
+__TEXT	__DATA	__OBJC	others	dec	hex
+475136	16384	0	4295016448	4295507968	100084000
+  583840 current
+__TEXT	__DATA	__OBJC	others	dec	hex
+524288	16384	0	4295016448	4295557120	100090000
+Reads and exact texts, baseline full/fast, candidate full/fast, second adaptive frame: [[180, 168], [173, 161], [181, 181], [174, 174], [181, 181]]
+Milliseconds per pass, median/p95: baseline RGBA, candidate RGBA, baseline Y, candidate Y
+clean    full    0.802/   3.986    0.732/   8.255    0.584/  13.744    0.548/   2.560
+blank    full    0.444/   1.756    0.434/   1.755    0.256/   1.261    0.307/   0.962
+noise    full   58.441/ 101.240   44.621/ 132.230   46.709/ 118.145   44.937/ 123.203
+photos   full  112.517/ 234.271  112.908/ 262.931  102.104/ 201.067   99.599/ 164.249
+clean    fast    0.423/   0.469    0.399/   0.577    0.268/   0.559    0.265/   0.330
+blank    fast    0.389/   0.484    0.386/   0.437    0.265/   0.304    0.266/   0.324
+noise    fast    3.415/   3.990    3.181/   3.497    2.992/   3.234    3.098/   3.573
+photos   fast   55.121/  70.858   48.593/  54.598   45.749/  62.419   44.232/  76.636
+Reads and exact texts, baseline full/fast, candidate full/fast, second adaptive frame: [[180, 168], [173, 161], [181, 181], [174, 174], [181, 181]]
+Milliseconds per pass, median/p95: baseline RGBA, candidate RGBA, baseline Y, candidate Y
+clean    full    0.691/   1.715    0.661/   1.048    0.530/   1.064    0.504/   0.696
+blank    full    0.414/   0.915    0.388/   1.583    0.259/   0.676    0.274/   0.371
+noise    full   25.034/  38.848   24.816/  33.397   24.237/  35.286   24.588/  39.801
+photos   full  121.884/ 231.905  113.663/ 251.279  108.453/ 253.164  110.158/ 239.681
+clean    fast    0.498/   1.541    0.500/   1.671    0.325/   0.989    0.300/   0.845
+blank    fast    0.391/   0.506    0.397/   0.553    0.271/   0.621    0.283/   1.168
+noise    fast    3.401/   5.057    3.189/   3.995    2.986/   5.148    3.071/   4.670
+photos   fast   54.426/  90.638   46.150/  67.845   44.619/  62.317   43.394/  62.724
