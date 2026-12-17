@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { start } from '../src/camera.js'
-import { readCodes } from '../src/camera-codes.js'
+import { readCodes, start } from '../src/camera.js'
 import { createDecoder, encode } from '../src/index.js'
 
 function setup() {
@@ -34,7 +33,8 @@ describe('camera ownership', () => {
 
   it('waits for a reply before sampling, ignores late reads and releases every track', async () => {
     const { video, worker, onRead, tracks } = setup()
-    const camera = start(video, onRead, { interval: 100 })
+    const onFrame = vi.fn()
+    const camera = start(video, onRead, { interval: 100, onFrame })
     await vi.advanceTimersByTimeAsync(0)
     expect(worker.postMessage).toHaveBeenCalledTimes(1)
     worker.onmessage({ data: { ready: true } })
@@ -49,6 +49,7 @@ describe('camera ownership', () => {
     expect(worker.postMessage).toHaveBeenCalledTimes(3)
     camera.stop()
     worker.onmessage(result)
+    expect(onFrame).toHaveBeenCalledTimes(1)
     expect(onRead).toHaveBeenCalledTimes(1)
     expect(video.srcObject).toBeNull()
     expect(worker.terminate).toHaveBeenCalledOnce()

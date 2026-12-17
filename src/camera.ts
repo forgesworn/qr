@@ -1,3 +1,5 @@
+export { readCodes } from './camera-codes.js'
+
 /** A decoded text and its estimated bounding box in the sampled image. */
 export interface CameraHit { text: string; cx: number; cy: number; w: number; h: number }
 export interface CameraFrame {
@@ -21,6 +23,8 @@ export interface CameraOptions {
   wasm?: Uint8Array | false
   /** Called after shutdown if permission, playback, capture or the worker fails. */
   onError?: (error: unknown) => void
+  /** Includes misses. Elapsed time covers transfer and the worker reply. */
+  onFrame?: (frame: CameraFrame, elapsedMs: number) => void
   /** Called once after playback starts, for example to configure focus. */
   onStream?: (stream: MediaStream) => void
 }
@@ -86,6 +90,7 @@ export function start(video: HTMLVideoElement, onRead: (text: string, frame: Cam
     if (!context) throw new Error('Camera capture unavailable')
     url = URL.createObjectURL(new Blob(['__QR_WORKER__'], { type: 'text/javascript' }))
     const reader = worker = new Worker(url)
+    let submitted = 0
     const sample = () => {
       if (stopped) return
       try {
@@ -102,6 +107,7 @@ export function start(video: HTMLVideoElement, onRead: (text: string, frame: Cam
         context.drawImage(video, sx, sy, sw, sh, 0, 0, width, height)
         const { data } = context.getImageData(0, 0, width, height)
         // Only a reply from the worker schedules the next capture.
+        submitted = performance.now()
         reader.postMessage({ width, height, data, maxCodes }, [data.buffer])
       } catch (error) { fail(error) }
     }
@@ -111,7 +117,8 @@ export function start(video: HTMLVideoElement, onRead: (text: string, frame: Cam
       if ('failed' in data) { fail(new Error('Camera decode failed')); return }
       if ('ready' in data) { sample(); return }
       try {
-        if (data.hits[0]) onRead(data.hits[0].text, data)
+        options.onFrame?.(data, performance.now() - submitted)
+        if (!stopped && data.hits[0]) onRead(data.hits[0].text, data)
       } catch (error) { fail(error); return }
       if (!stopped) timer = setTimeout(sample, interval)
     }

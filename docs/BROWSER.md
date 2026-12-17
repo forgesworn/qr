@@ -61,6 +61,9 @@ session and calls `onError` if supplied.
   height, backend and hits. `maxCodes` defaults to one. Values up to four
   try masked reads for separate codes. Overlapping or obscured codes may
   be missed. Each hit has text and estimated centre and size in sampled pixels.
+- `onFrame(frame, elapsedMs)` reports each result including misses. This measures
+  transfer and worker time. For a still image pass a decoder from `createDecoder()`
+  and unpadded RGBA to `readCodes(decoder, image, limit)` for the same hit format.
 - Serve `qr.wasm` beside the camera module or let your bundler emit that
   asset. For a single-file build, pass its bytes as `wasm: Uint8Array`.
   Set `wasm: false` for TypeScript only. All three paths use a blob worker.

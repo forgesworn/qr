@@ -2194,3 +2194,9 @@ default is one code. When asked for up to four, mask each estimated
 symbol box in a private copy and try again until a miss or the limit.
 These boxes are affine estimates from the finder centres. Masking cannot
 guarantee detection of every additional symbol.
+
+The optional `onFrame(frame, elapsedMs)` observes each reply including
+misses before `onRead`. Its elapsed time covers transfer and worker
+execution. The camera entry also exports `readCodes(decoder, image, limit)`
+for still RGBA frames. It uses the same one-to-four hit policy and leaves
+the caller's pixels unchanged.

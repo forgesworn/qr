@@ -9,6 +9,10 @@ let decoder: Decoder
 let backend: CameraFrame['backend'] = 'typescript'
 
 async function initialise(wasm: Init['wasm']): Promise<void> {
+  if (typeof AbortController === 'undefined') {
+    decoder = createDecoder()
+    return
+  }
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), 5000)
   try {

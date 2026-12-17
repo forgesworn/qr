@@ -16,10 +16,10 @@ between samples. The measurements are limited by browser timer resolution.
 
 | Frame | M4 Max Chrome WASM | M4 Max Chrome TS | iPhone 13 Pro Max Safari WASM | iPhone Safari TS |
 | --- | --- | --- | --- | --- |
-| 640×480 code | 0.1 / 0.2 | 0.3 / 0.4 | 6 / 6 | 14 / 14 |
-| 640×480 white | 0.1 / 0.2 | 0.6 / 0.7 | 20 / 21 | 76 / 79 |
-| 1280×720 code | 0.2 / 0.4 | 0.7 / 1 | 10 / 11 | 31 / 32 |
-| 1280×720 white | 0.3 / 0.4 | 1.6 / 1.8 | 61 / 62 | 239.5 / 244 |
+| 640×480 code | 0.2 / 0.2 | 0.3 / 0.4 | 6 / 6 | 14 / 14 |
+| 640×480 white | 0.1 / 0.2 | 0.6 / 0.7 | 6 / 8 | 44 / 45 |
+| 1280×720 code | 0.2 / 0.3 | 0.7 / 1 | 10 / 11 | 31 / 32 |
+| 1280×720 white | 0.3 / 0.4 | 1.7 / 1.8 | 17 / 17 | 140 / 144 |
 
 Raw [M4 Max](benchmarks/2026-12-17-camera/m4-max.json) and
 [iPhone](benchmarks/2026-12-17-camera/iphone-13-pro-max.json) runs

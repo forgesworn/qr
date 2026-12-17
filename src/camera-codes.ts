@@ -2,9 +2,12 @@ import type { Decoder } from './scanner.js'
 import type { CameraHit } from './camera.js'
 import type { ImageLike } from './image.js'
 
+/** Read one to four separate codes from an unpadded RGBA image using a supplied decoder. */
 // Finder centres sit 3.5 modules inside the symbol. Estimate the outside
 // corners under an affine projection for framing and a second, masked read.
-export function readCodes(decoder: Decoder, frame: ImageLike, limit: number): CameraHit[] {
+export function readCodes(decoder: Decoder, frame: ImageLike, limit = 1): CameraHit[] {
+  if (!Number.isInteger(limit) || limit < 1 || limit > 4) throw new RangeError('Expected one to four codes')
+  if (frame.data.length !== frame.width * frame.height * 4) throw new RangeError('Expected unpadded RGBA')
   const hits: CameraHit[] = []
   let image = frame
   while (hits.length < limit) {

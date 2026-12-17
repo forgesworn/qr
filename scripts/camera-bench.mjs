@@ -21,19 +21,6 @@ Object.defineProperty(navigator, 'mediaDevices', { value: {
 
 // Time the packaged worker from transferable submission to reply. This
 // excludes playback, frame capture, module loading and the sample interval.
-let record
-window.Worker = class extends Worker {
-  constructor(...args) {
-    super(...args)
-    this.addEventListener('message', ({ data }) => {
-      if (!data.ready) record(data, performance.now() - this.sent)
-    })
-  }
-  postMessage(data, ...args) {
-    this.sent = performance.now()
-    super.postMessage(data, ...args)
-  }
-}
 function trial(width, height, backend, blank) {
   video.videoWidth = canvas.width = width
   video.videoHeight = canvas.height = height
@@ -49,7 +36,7 @@ function trial(width, height, backend, blank) {
     const samples = []
     const timer = setTimeout(() => fail(Error('Camera timeout')), 45000)
     function fail(error) { clearTimeout(timer); camera.stop(); reject(error) }
-    record = (frame, elapsed) => {
+    const record = (frame, elapsed) => {
       if (frame.backend !== backend || frame.width !== width || frame.height !== height ||
           frame.hits.length !== (blank ? 0 : 1) || (!blank && frame.hits[0].text !== text)) {
         fail(Error('Unexpected frame or reader ' + [frame.backend, width, height, blank]))
@@ -63,7 +50,7 @@ function trial(width, height, backend, blank) {
       const ordered = [...ms].sort((a, b) => a - b)
       resolve({ width, height, backend, blank, ms, median: (ordered[19] + ordered[20]) / 2, p95: ordered[37] })
     }
-    const camera = start(video, () => {}, { interval: 0, wasm: backend === 'wasm' ? undefined : false, onError: fail })
+    const camera = start(video, () => {}, { interval: 0, onFrame: record, wasm: backend === 'wasm' ? undefined : false, onError: fail })
   })
 }
 const status = document.querySelector('pre')
