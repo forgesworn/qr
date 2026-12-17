@@ -168,9 +168,9 @@ def main():
             file.write(f"deployment_id={deployment}\n")
 
     def poll(target):
-        # Central took over 15 minutes to publish 0.3.17 after validation.
+        # Central took over 30 minutes to publish 0.3.21 after validation.
         # Extend only the read-only status wait for the existing deployment.
-        minutes = 30 if target == "PUBLISHED" else 15
+        minutes = 60 if target == "PUBLISHED" else 15
         deadline = time.monotonic() + minutes * 60
         while time.monotonic() < deadline:
             code, body = request("status?" + urllib.parse.urlencode({"id": deployment}))

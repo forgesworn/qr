@@ -6,7 +6,7 @@ Rust 1.96 or newer is required. Licensed under MIT.
 
 ```toml
 [dependencies]
-forgesworn-qr = "0.3.21"
+forgesworn-qr = "0.3.22"
 ```
 
 ```rust
@@ -116,7 +116,7 @@ and uses the [specified fallbacks](https://github.com/forgesworn/qr/blob/main/SP
 for kanji and unavailable ECIs. Payload bytes and text are distinct fields.
 
 To enable the optional `native-text` feature, run
-`cargo add forgesworn-qr@0.3.21 --features native-text`. This adds support
+`cargo add forgesworn-qr@0.3.22 --features native-text`. This adds support
 for Japanese Shift_JIS byte runs and kanji, Chinese QR hanzi, single-byte
 ECIs and UTF-16. Its tables occupy 39,936 bytes before linking. The hanzi
 table validates QR mode cells only. General GB 18030 byte runs, Big5 and

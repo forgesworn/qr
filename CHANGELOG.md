@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.22
+
+- Compare [browser downloads and exact reads](https://forgesworn.github.io/qr/choosing.html#photograph-comparison) in the README and AI guides. On 184 labelled photos, the 0.3.21 compact reader read 180 correctly at 16,520 bytes gzipped. ZXing-WASM 3.1.9 read 171 at 429,583 bytes.
+- Try the compact reader on [tilted, inverted and damaged codes](https://forgesworn.github.io/qr/) or use the full reader for your own images.
+- This release updates documentation and package metadata. The library algorithms and public APIs are unchanged.
+
 ## 0.3.21
 
 - Native Rust can borrow packed luminance directly and convert RGBA with

@@ -67,7 +67,8 @@ jobs:
   publish:
     if: ${{ !inputs.dry_run }}
     runs-on: ubuntu-latest
-    timeout-minutes: 80
+    # Allow for staging, 15 minutes of validation, 60 for publication and 20 for public readback.
+    timeout-minutes: 110
     environment: maven-central
     outputs:
       deployment_id: ${{ steps.central.outputs.deployment_id }}
