@@ -27,7 +27,7 @@ For an image, use `decode(imageData)?.text` with pixels from a canvas.
 [See a complete browser example](https://forgesworn.github.io/qr/browser.html#generate-a-code-and-read-it-back).
 
 **Needs** ES modules in a modern browser or Node.js 22.13+. No runtime
-dependencies, network requests, account or API key. WebAssembly is optional.
+dependencies, account or API key. WebAssembly is optional.
 
 ## Why use it?
 
@@ -47,7 +47,7 @@ dependencies, network requests, account or API key. WebAssembly is optional.
   alphanumeric and byte segments to minimise the bit count. It supports QR
   Code Model 2 versions 1–40 and error correction L, M, Q and H.
 
-Your app supplies pixels and handles permissions. Each call reads one QR code.
+Supply pixels to `decode` or use the [camera entry](#scan-with-the-camera).
 Compare on your own camera and treat the decoded contents as untrusted input.
 
 [Browser demo](https://forgesworn.github.io/qr/browser.html#try-it) ·
@@ -86,11 +86,11 @@ the version; changes are listed in [CHANGELOG.md](CHANGELOG.md).
 JSR uses the same TypeScript API, including the optional WASM entry point:
 
 ```ts
-import { encode, toSvg } from 'jsr:@forgesworn/qr@0.3.19'
-import { loadWasm, wasmUrl } from 'jsr:@forgesworn/qr@0.3.19/wasm'
+import { encode, toSvg } from 'jsr:@forgesworn/qr@0.3.20'
+import { loadWasm, wasmUrl } from 'jsr:@forgesworn/qr@0.3.20/wasm'
 ```
 
-For Deno projects, `deno add jsr:@forgesworn/qr@0.3.19` adds the package to your
+For Deno projects, `deno add jsr:@forgesworn/qr@0.3.20` adds the package to your
 configuration. Continue to use npm for the ordinary Node/bundler installation.
 See [distribution](docs/DISTRIBUTION.md) for registry publication status and
 verification.
@@ -238,61 +238,32 @@ neither a string nor a `Uint8Array` throws a `TypeError`.
 
 `decode` takes pixels, not an element: `{ data, width, height }` with RGBA
 (what a canvas gives) or one grey byte a pixel. It returns the result, or
-`undefined` when it finds no code it is sure of. It manages no camera; the
-loop below is all there is to it.
+`undefined` when it finds no code it is sure of. Use the camera entry for a live preview.
 
 ### Scan with the camera
 
+Use the optional npm entry from a Scan button on HTTPS or localhost.
+Provide a video element and a way to cancel. Validate each result before
+using it. This example stops on the first read.
+
 ```ts
-import { decode } from '@forgesworn/qr'
+import { start } from '@forgesworn/qr/camera'
 
-/** Starts scanning; calls `onRead` once with the first code read. Returns a function that stops the camera. */
-async function scan(video: HTMLVideoElement, onRead: (text: string) => void): Promise<() => void> {
-  const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
-  video.srcObject = stream
-  video.playsInline = true
-  try {
-    await video.play()
-  } catch (error) {
-    for (const track of stream.getTracks()) track.stop()
-    video.srcObject = null
-    throw error
-  }
-
-  const canvas = document.createElement('canvas')
-  const ctx = canvas.getContext('2d', { willReadFrequently: true })!
-  let running = true
-  let last = 0
-
-  const stop = () => {
-    running = false
-    for (const track of stream.getTracks()) track.stop()
-    if (video.srcObject === stream) video.srcObject = null
-  }
-  const tick = (now: number) => {
-    if (!running) return
-    if (now - last >= 100 && video.videoWidth > 0) {   // ten looks a second is plenty
-      last = now
-      canvas.width = video.videoWidth
-      canvas.height = video.videoHeight
-      ctx.drawImage(video, 0, 0)
-      const found = decode(ctx.getImageData(0, 0, canvas.width, canvas.height))
-      if (found) {
-        stop()
-        onRead(found.text)
-        return
-      }
-    }
-    requestAnimationFrame(tick)
-  }
-  requestAnimationFrame(tick)
-  return stop
-}
-
-const stop = await scan(document.querySelector('video')!, (text) => console.log(text))
+const video = document.querySelector('video')!
+const camera = start(video, text => {
+  camera.stop()
+  document.querySelector('output')!.textContent = text
+}, { onError: () => { document.querySelector('output')!.textContent = 'Camera unavailable' } })
+document.querySelector('#cancel')!.addEventListener('click', camera.stop, { once: true })
 ```
 
-Cameras need a secure page (HTTPS or localhost) and the user's permission.
+The handle is available immediately, even during the permission prompt.
+Call `stop()` on dismissal or navigation. The worker tries the bundled
+`qr.wasm` and falls back to TypeScript if loading or compilation fails.
+Allow `worker-src blob:` for this entry. A policy without `'wasm-unsafe-eval'`
+in `script-src` can use the fallback. See the [browser guide](docs/BROWSER.md#camera-options)
+for options and offline builds.
+
 Start with a bounded frame size such as 1280×720 and measure on your devices.
 Small or distant codes may need more resolution; larger frames cost more time
 and memory. Use a worker for decoding when page responsiveness matters.
@@ -694,22 +665,16 @@ if (found) handle(found.text)
 
 ### From a scanner that runs the camera for you
 
-Libraries such as `qr-scanner`, `html5-qrcode` and `@zxing/browser` open
-the camera, draw a viewfinder and call you back. This package only reads
-pixels, so the camera loop becomes yours: the
-[camera recipe](#scan-with-the-camera) is the whole of it, about thirty
-lines, and the [worker recipe](#keep-the-page-smooth-decode-in-a-worker)
-moves the work off the page. In exchange you choose the frame size, the
-scan rate and the interface. Formats other than QR codes are not read.
+Use [the camera entry](#scan-with-the-camera) with your own viewfinder,
+or keep your capture code and pass pixels to a [worker](#keep-the-page-smooth-decode-in-a-worker).
+Only QR codes are supported.
 
 ## Network requests
 
-The library makes none. It has no runtime dependencies and no install
-scripts, and it contains no `fetch`, XHR, WebSocket or worker. The optional
-WebAssembly backend takes module bytes your code supplies to `loadWasm`;
-`wasmUrl` points at the copy inside this package, so you choose where it is
-served from. Encoding and decoding happen in the page, worker or process that
-calls them.
+The main entry, `/wasm` and `/video` process supplied data locally. The
+optional npm `/camera` entry fetches only the package's own `qr.wasm` when
+started with default options. It does not send frames or results anywhere.
+Supply the packaged bytes or set `wasm: false` to avoid that request.
 
 Not every QR library works this way. On 21 November 2026 we read the
 published files of the latest npm release of 23 open-source QR libraries,
@@ -839,7 +804,7 @@ For the Maven Central distribution, configure Gradle with:
 
 ```kotlin
 repositories { mavenCentral() }
-dependencies { implementation("io.github.forgesworn:qr:0.3.19") }
+dependencies { implementation("io.github.forgesworn:qr:0.3.20") }
 ```
 
 See [distribution](docs/DISTRIBUTION.md) for publication status. The Maven group
@@ -869,7 +834,7 @@ vectors. Beyond them, its decoder was compared with the TypeScript on 603
 pictures kept outside this repository, each at four quarter turns: the
 same payload, the same location to the last bit and the same counted work
 on all 2,412 in that earlier qualification. Install the native crate with
-`cargo add forgesworn-qr@0.3.19`; see the [Rust guide](rust/README.md) and
+`cargo add forgesworn-qr@0.3.20`; see the [Rust guide](rust/README.md) and
 [API documentation](https://docs.rs/forgesworn-qr) for its input contracts.
 
 The npm package includes an optional WebAssembly backend, imported separately

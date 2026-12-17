@@ -75,6 +75,12 @@ jobs:
           java-version: 17
       - run: npm ci
       - run: npm run fetch-photos
+      - run: node scripts/check-camera-readers.mjs
+      - name: Check the camera worker with and without WASM permission
+        run: |
+          export CHROME="$(command -v google-chrome)"
+          node scripts/serve-camera-bench.mjs 127.0.0.1 chrome wasm
+          node scripts/serve-camera-bench.mjs 127.0.0.1 chrome typescript
       - run: npx vitest run test/photos.test.ts --maxWorkers=1
       - run: ./gradlew test --console=plain --no-daemon --max-workers=2 --tests dev.forgesworn.qr.PhotosTest
         working-directory: kotlin

@@ -1,5 +1,38 @@
 # Performance and verification
 
+## Camera worker on 17 December 2026
+
+The 0.3.20 npm worker used the full reader with tracking. On the
+[184 labelled photographs and 64 negatives](benchmarks/2026-12-17-camera/parity.json)
+the WASM and TypeScript sessions agreed on text and bytes, including all
+three misses. Each read 181 photographs exactly, returned zero wrong
+texts and rejected every negative. This describes those inputs only.
+
+Worker round-trip times in milliseconds, median / p95, for a repeated
+generated code and a white frame. Each cell has 40 samples after eight
+warm-ups. The interval starts just before transferring RGBA and ends
+on reply. It excludes capture, module loading, display and the delay
+between samples. The measurements are limited by browser timer resolution.
+
+| Frame | M4 Max Chrome WASM | M4 Max Chrome TS | iPhone 13 Pro Max Safari WASM | iPhone Safari TS |
+| --- | --- | --- | --- | --- |
+| 640×480 code | 0.2 / 0.2 | 0.3 / 0.4 | 6 / 6 | 14 / 14 |
+| 640×480 white | 0.1 / 0.2 | 0.6 / 0.7 | 6 / 8 | 44 / 45 |
+| 1280×720 code | 0.2 / 0.3 | 0.7 / 1 | 10 / 11 | 31 / 32 |
+| 1280×720 white | 0.3 / 0.4 | 1.7 / 1.8 | 17 / 17 | 140 / 144 |
+
+Raw [M4 Max](benchmarks/2026-12-17-camera/m4-max.json) and
+[iPhone](benchmarks/2026-12-17-camera/iphone-13-pro-max.json) runs
+include the worker entry, binary and benchmark hashes. Safari reported a
+desktop user agent on the paired phone. The benchmark uses a canvas as
+the source, so these numbers do not measure live optical scans.
+
+Run `npm run build`, then `node scripts/serve-camera-bench.mjs 127.0.0.1 chrome`
+with Chrome installed. On a trusted local network, substitute the host LAN
+address and a paired iOS device name to launch Safari via Xcode. The test
+server closes after the run. Run `node scripts/check-camera-readers.mjs`
+on Node 24 with the photo cache to repeat the accuracy check.
+
 ## M4 Max comparison with ZXing-WASM, jsQR and Paul Miller’s qr
 
 The [13 December follow-up](benchmarks/2026-12-13-m4/UPDATE.md)

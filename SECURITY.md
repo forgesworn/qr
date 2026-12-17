@@ -18,8 +18,10 @@ Decoding a QR code does not authenticate its author or make its payload safe.
 Validate URLs and protocol messages before opening them or performing actions.
 Display text as text rather than injecting it into HTML.
 
-The library processes pixels locally and performs no network access. It does
-not open or manage the camera. Applications should bound image dimensions,
+Pixels stay local. Only `@forgesworn/qr/camera` opens a camera, after an
+explicit call to `start`. It requests video only. The worker fetches the
+packaged WASM unless supplied bytes or told to use TypeScript. Call
+`stop()` when the preview closes. Applications should bound image dimensions,
 avoid unbounded frame queues, and use a worker for untrusted or costly images.
 Search budgets bound candidate work; total memory and preprocessing still
 depend on image dimensions. WASM instances should be reused and disposed when
