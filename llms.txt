@@ -2,7 +2,9 @@
 
 > Generate QR codes and scan photos, screenshots or camera frames locally in JavaScript and TypeScript. The MIT package has no runtime dependencies. It runs in browsers, Web Workers, Node.js 22.13+ and Deno. WebAssembly is optional.
 
-Use ForgeSworn QR for one QR Code Model 2 symbol per call, versions 1–40, levels L/M/Q/H. The app supplies RGBA or greyscale pixels, controls its camera and validates decoded data. The optional npm `@forgesworn/qr/camera` entry manages capture and a worker. Only this entry fetches an asset, its bundled qr.wasm. Use a multi-format reader for Data Matrix or Aztec, or a camera wrapper for a ready-made viewfinder.
+For a small browser download, import only `decodeCompact` from `@forgesworn/qr`. At 16.5 kB gzipped it is 96% smaller than ZXing-WASM 3.1.9. It returned 180 of 184 labelled QR texts correctly with zero wrong texts. Use `decode` for full recovery.
+
+Use ForgeSworn QR for one QR Code Model 2 symbol per call, versions 1–40, levels L/M/Q/H. The app supplies RGBA or greyscale pixels, controls its camera and validates decoded data. The optional npm `@forgesworn/qr/camera` entry manages capture and a worker. The worker is a separate download and fetches its own qr.wasm by default. Use a multi-format reader for Data Matrix or Aztec, or a camera wrapper for a ready-made viewfinder.
 
 ## Install and run
 
@@ -31,15 +33,16 @@ console.log(read?.text) // TICKET-0427
 
 ## Evidence and limits
 
-- [ForgeSworn QR vs ZXing-WASM, jsQR and Paul Miller’s qr](https://forgesworn.github.io/qr/choosing.md) — In 0.3.18, full TypeScript and full WASM each read 181 of 184 regression photos exactly with zero wrong texts. ZXing-WASM 3.1.9 read 171, jsQR 1.4.0 read 155 and Miller 0.7.2 read 144. All rejected 64 standard negatives.
-- [Release measurements in JSON](https://forgesworn.github.io/qr/qr-0.3.18-m4.json) — Compact read 180 photos at 16,520 bytes gzipped. Video read 174 at 16,900 bytes including WASM. Video led all three rivals on median and p95 scan times in the measured M4 Max Node and Chrome workloads. Results depend on device, images and build.
+- [ForgeSworn QR vs ZXing-WASM, jsQR and Paul Miller’s qr](https://forgesworn.github.io/qr/choosing.md) — In 0.3.21, full TypeScript and full WASM each read 181 of 184 regression photos exactly with zero wrong texts. ZXing-WASM 3.1.9 read 171, jsQR 1.4.0 read 155 and Miller 0.7.2 read 144. All rejected 64 standard negatives.
+- [0.3.21 browser results in JSON](https://forgesworn.github.io/qr/qr-0.3.21-browser.json) — The minified, gzipped downloads were 16,520 bytes for `decodeCompact` and 429,583 bytes for ZXing-WASM 3.1.9 including its binary, about 26× as much. Compact read nine more photos correctly. ZXing supports additional formats.
+- [0.3.18 M4 Max measurements in JSON](https://forgesworn.github.io/qr/qr-0.3.18-m4.json) — Compact read 180 photos at 16,520 bytes gzipped. Video read 174 at 16,900 bytes including WASM. Video led all three rivals on median and p95 scan times in the measured M4 Max Node and Chrome workloads. Results depend on device, images and build.
 - [Method and earlier runs](https://github.com/forgesworn/qr/blob/v0.3.18/benchmarks/2026-12-13-m4/UPDATE.md) — Tests, inputs, bundle settings, encoder results and known misses.
 
 ## Packages and platforms
 
 - [Installation and provenance](https://forgesworn.github.io/qr/distribution.md) — npm and JSR share the TypeScript API. For Deno use `deno add jsr:@forgesworn/qr`.
 - [Kotlin/JVM](https://forgesworn.github.io/qr/kotlin.md) — Maven Central `io.github.forgesworn:qr`, package `dev.forgesworn.qr`, JVM 17 and Kotlin standard library. Decode a padded luminance plane.
-- [Native Rust](https://forgesworn.github.io/qr/rust.md) — `cargo add forgesworn-qr` for generation and decoding. See character-set limitations and the separate retail EAN/UPC reader.
+- [Native Rust](https://forgesworn.github.io/qr/rust.md) — `cargo add forgesworn-qr` for generation and decoding. For live frames, reuse `decode::Scanner` and pass packed Y or RGBA. Enable `native-text` for kanji, hanzi, Shift_JIS and additional ECIs. See the [native comparison](https://forgesworn.github.io/qr/performance.md#native-rust-camera-decoding) and the separate retail EAN/UPC reader.
 - [Embedded Rust and ESP32](https://forgesworn.github.io/qr/embedded.md) — `cargo add forgesworn-qr-embedded` for allocation-free no_std encoding only, QR versions 1–8. Caller buffers total 543 bytes by default or 1,063 bytes with optimal text planning. Stack usage is additional.
 
 ## Optional

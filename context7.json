@@ -1,7 +1,7 @@
 {
   "$schema": "https://context7.com/schema/context7.json",
   "projectTitle": "ForgeSworn QR",
-  "description": "@forgesworn/qr generates QR codes and reads photos, screenshots and camera frames locally in TypeScript, Node.js, workers and Deno. No runtime dependencies. SVG, canvas and terminal output, optional WebAssembly, jsQR migration, Kotlin/JVM and native Rust. The separate no_std Rust encoder needs no heap.",
+  "description": "@forgesworn/qr generates QR codes and reads photos, screenshots and camera frames locally in TypeScript, Node.js, workers and Deno. The compact browser reader is 16.5 kB gzipped with zero runtime dependencies. SVG, canvas and terminal output, optional WebAssembly, jsQR migration, Kotlin/JVM and native Rust. The separate no_std Rust encoder needs no heap.",
   "folders": [
     "docs",
     "rust"
@@ -17,6 +17,7 @@
   ],
   "rules": [
     "Use the main @forgesworn/qr ESM entry for encode, decode, decodeCompact and createDecoder. The standard entry needs no WASM initialisation.",
+    "Import only decodeCompact for a small browser bundle. Use decode for difficult photos. The optional camera worker is a separate download.",
     "Supply RGBA or greyscale pixels to decode. A miss returns undefined. Check for a result object so a valid empty payload is preserved.",
     "Keep camera capture and permissions in the application. Validate decoded data before using it. Never open decoded URLs automatically.",
     "Use forgesworn-qr-embedded for no_std generation only. Use forgesworn-qr for native image decoding."

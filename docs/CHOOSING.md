@@ -1,12 +1,17 @@
 # Choosing a QR library
 
-Use **ForgeSworn QR** (`@forgesworn/qr`) to generate and scan QR codes in
-the same TypeScript application. It works offline once installed. Your app
+**Need just QR?** The compact ForgeSworn reader is **96% smaller** than
+ZXing-WASM 3.1.9 after gzip. It read nine more photos correctly on the
+same 184-photo test. [See the comparison](#photograph-comparison).
+ZXing also supports other formats, including Data Matrix and Aztec.
+
+Use `@forgesworn/qr` to generate and scan QR codes in the same TypeScript
+application. It works offline once installed. Your app
 supplies pixels, handles permissions and decides what to do with a result.
 Only the optional [camera entry](BROWSER.md#camera-options) requests an asset, its own WASM reader. No API key is needed.
 
 [Try a scan](BROWSER.md#try-it) · [Install by platform](DISTRIBUTION.md) ·
-[Read the release data](https://forgesworn.github.io/qr/qr-0.3.18-m4.json)
+[Download the 0.3.21 results](https://forgesworn.github.io/qr/qr-0.3.21-browser.json)
 
 ## Where it fits
 
@@ -40,9 +45,9 @@ pipeline, [Kotlin](KOTLIN.md) reads padded luminance planes. Use
 
 ### Photograph comparison
 
-ForgeSworn QR **0.3.18** read 181 of 184 photos correctly in both full
-TypeScript and full WASM. An exact read means the returned text matched the
-label. A miss means the reader returned nothing. A wrong read means it
+ForgeSworn QR **0.3.21** read **180 of 184** photos correctly with
+`decodeCompact` and **181 of 184** with full TypeScript or full WASM.
+An exact read means the returned text matched the label. A miss means the reader returned nothing. A wrong read means it
 returned different text. The same RGBA pixels went to each reader.
 
 | Reader | Exact / 184 photos | Misses | Wrong texts | Exact / 192 synthetic | Gzip bytes |
@@ -50,14 +55,21 @@ returned different text. The same RGBA pixels went to each reader.
 | ForgeSworn TypeScript | 181 | 3 | 0 | 177 | 21,418 |
 | ForgeSworn compact | 180 | 4 | 0 | 177 | 16,520 |
 | ForgeSworn video | 174 | 10 | 0 | 174 | 16,900 |
-| ForgeSworn WASM full | 181 | 3 | 0 | 177 | 115,202 |
-| ForgeSworn WASM fast | 174 | 10 | 0 | 172 | 115,202 |
+| ForgeSworn WASM full | 181 | 3 | 0 | 177 | 115,637 |
+| ForgeSworn WASM fast | 174 | 10 | 0 | 172 | 115,637 |
 | ZXing-WASM 3.1.9 | 171 | 12 | 1 | 167 | 429,583 |
 | jsQR 1.4.0 | 155 | 18 | 11 | 135 | 47,236 |
 | Paul Miller’s qr 0.7.2 | 144 | 32 | 8 | 142 | 17,018 |
 | Miller with unlimited effort and time | 145 | 31 | 8 | 147 | 17,018 |
 
-All readers rejected all 64 standard negatives. The ForgeSworn readers
+The compact download saved **413,063 bytes** compared with ZXing-WASM.
+We bundled each reader separately with esbuild 0.27.0, minified for ES2022
+and measured gzip level 9 on the JavaScript and any required WASM.
+ZXing was set to QR only. Its binary also supports other barcode formats.
+The compact figure covers just the `decodeCompact` import. The camera
+worker and the full npm archive are separate.
+
+All readers rejected all 64 standard negatives. In the [0.3.18 control tests](../benchmarks/2026-12-13-m4/UPDATE.md), the ForgeSworn readers
 also rejected 192 message-free grids and recognised 96 genuine empty
 messages. Check for a result object before testing its text. An empty
 string can be a valid payload.
@@ -98,7 +110,7 @@ photo p95. Small differences can reverse with system load.
 
 ### Which encoder should I use?
 
-Start with the TypeScript `encode` import. It measured 5,959 bytes gzipped
+In the 0.3.18 run, the TypeScript `encode` import measured 5,959 bytes gzipped
 on its own. The warm WASM encoder beat ZXing-WASM and Miller on median and
 p95 for all four fixed and four changing payload families. Miller had a
 lower median than our TypeScript encoder on changing URLs and fixed mixed
@@ -106,7 +118,8 @@ messages. jsQR has no encoder in this comparison.
 
 ### Reproduce the comparison
 
-- [Release results as JSON](https://github.com/forgesworn/qr/releases/download/v0.3.18/qr-0.3.18-m4.json) include input hashes, missed case IDs, exact versions, timings and build identities.
+- [0.3.21 browser bundles and photo results](https://forgesworn.github.io/qr/qr-0.3.21-browser.json) include gzip sizes, input hashes, missed cases and wrong results. [Repeat the measurements](../benchmarks/2026-12-17-browser/README.md#reproduce) with the published npm package.
+- [0.3.18 M4 Max results as JSON](https://github.com/forgesworn/qr/releases/download/v0.3.18/qr-0.3.18-m4.json) include input hashes, missed case IDs, exact versions, timings and build identities.
 - [Run the comparison](../benchmarks/2026-12-13-m4/UPDATE.md#reproduce) with the [labelled photos](../vectors/photos.json). Check out `v0.3.18` for the release build. The two development runs in the report preceded the release rebuild.
 - Sizes use esbuild 0.27.0, minified ES2022, tree shaking and gzip level 9 on each required file, including WASM. The 118-byte margin between video and Miller depends on those settings.
 

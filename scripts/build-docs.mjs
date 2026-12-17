@@ -12,7 +12,7 @@ const origin = 'https://forgesworn.github.io/qr/'
 const licence = 'LICENSE.txt'
 const pkg = JSON.parse(readFileSync(resolve(root, 'package.json')))
 const pages = [
-  ['docs/index.md', 'index.html', 'QR code generator and scanner for JavaScript and TypeScript'],
+  ['docs/index.md', 'index.html', 'QR code scanner and generator for JavaScript and TypeScript', 'A 16.5 kB gzipped QR reader with zero runtime dependencies. Read 180 of 184 test photos correctly with a 96% smaller download than ZXing-WASM 3.1.9.'],
   ['README.md', 'guide.html', 'TypeScript QR code API, examples and migration', 'Generate SVGs, read QR codes from images, scan in a worker and migrate from jsQR or qrcode. Includes Node.js and browser examples.'],
   ['docs/BROWSER.md', 'browser.html', 'Generate and read QR codes in a browser with TypeScript', 'Install @forgesworn/qr to generate QR codes and read images or camera frames locally. Try the browser demo and follow the jsQR migration recipe.'],
   ['docs/KOTLIN.md', 'kotlin.html', 'Generate and read QR codes from luminance in Kotlin/JVM', 'Use io.github.forgesworn:qr to generate QR codes and decode a padded camera luminance plane. Includes a runnable JVM 17 example.'],
@@ -57,7 +57,10 @@ rmSync(out, { recursive: true, force: true })
 mkdirSync(out, { recursive: true })
 const links = []
 const embeddedVersion = read('rust/embedded/Cargo.toml').match(/^version = "([^"]+)"/m)[1]
-const measurements = 'qr-0.3.18-m4.json'
+const reports = {
+  'qr-0.3.18-m4.json': 'benchmarks/2026-12-13-m4',
+  'qr-0.3.21-browser.json': 'benchmarks/2026-12-17-browser',
+}
 const npm = 'https://www.npmjs.com/package/@forgesworn/qr'
 const projects = {
   'embedded.html': ['forgesworn-qr-embedded', embeddedVersion, 'Rust', ['no_std'], ['https://crates.io/crates/forgesworn-qr-embedded']],
@@ -93,6 +96,18 @@ for (const [source, target, title, summary] of pages) {
     return `<a href="${esc(link)}"${title ? ` title="${esc(title)}"` : ''}>${this.parser.parseInline(tokens)}</a>`
   }
   const home = target === 'index.html'
+  // Draw the relative downloads from the same numbers visitors and text clients read.
+  if (home) renderer.table = function (table) {
+    if (table.header[1]?.text === 'Gzip bytes') {
+      const sizes = table.rows.map(row => Number(row[1].text.replaceAll(',', '')))
+      assert(sizes.every(size => Number.isSafeInteger(size) && size > 0))
+      const largest = Math.max(...sizes)
+      table.rows.forEach((row, i) => row[1].tokens.push({
+        type: 'html', text: `<span aria-hidden="true" class="download-bar" style="--width:${100 * sizes[i] / largest}%"></span>`,
+      }))
+    }
+    return marked.Renderer.prototype.table.call(this, table)
+  }
   const markdown = read(source)
   const render = text => marked.parse(text, { renderer })
   let body
@@ -141,7 +156,7 @@ for (const [, href] of read('llms.txt').matchAll(/\]\(([^\s)]+)\)/g)) {
   assert(href.startsWith('https://'), `Expected an absolute HTTPS link in llms.txt: ${href}`)
   if (!href.startsWith(origin)) continue
   const [path, hash] = href.slice(origin.length).split('#')
-  if (path === 'llms-full.txt' || path === measurements) continue
+  if (path === 'llms-full.txt' || Object.hasOwn(reports, path)) continue
   const target = (path || 'index.html').replace(/\.md$/, '.html')
   assert(slugsByPage.has(target), `Broken llms.txt reference: ${href}`)
   if (hash) links.push([target, hash])
@@ -149,7 +164,7 @@ for (const [, href] of read('llms.txt').matchAll(/\]\(([^\s)]+)\)/g)) {
 for (const [page, slug] of links) assert(slugsByPage.get(page)?.has(slug), `Broken documentation anchor: ${page}#${slug}`)
 for (const name of ['llms.txt', 'llms-full.txt']) writeFileSync(resolve(out, name), read(name))
 copyFileSync(resolve(root, 'docs/share.png'), resolve(out, 'share.png'))
-copyFileSync(resolve(root, 'benchmarks/2026-12-13-m4', measurements), resolve(out, measurements))
+for (const [file, folder] of Object.entries(reports)) copyFileSync(resolve(root, folder, file), resolve(out, file))
 copyFileSync(resolve(root, 'LICENSE'), resolve(out, licence))
 writeFileSync(resolve(out, 'style.css'), read('docs/style.css'))
 for (const script of ['browser-demo.js', 'scan-sample.js']) copyFileSync(resolve(root, 'docs', script), resolve(out, script))
