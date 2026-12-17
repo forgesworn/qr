@@ -1,4 +1,4 @@
-# @forgesworn/qr 0.3.21
+# @forgesworn/qr 0.3.22
 
 Canonical documentation: https://forgesworn.github.io/qr/
 Generated from the versioned repository documents.
@@ -203,11 +203,11 @@ the version; changes are listed in [CHANGELOG.md](https://forgesworn.github.io/q
 JSR uses the same TypeScript API, including the optional WASM entry point:
 
 ```ts
-import { encode, toSvg } from 'jsr:@forgesworn/qr@0.3.21'
-import { loadWasm, wasmUrl } from 'jsr:@forgesworn/qr@0.3.21/wasm'
+import { encode, toSvg } from 'jsr:@forgesworn/qr@0.3.22'
+import { loadWasm, wasmUrl } from 'jsr:@forgesworn/qr@0.3.22/wasm'
 ```
 
-For Deno projects, `deno add jsr:@forgesworn/qr@0.3.21` adds the package to your
+For Deno projects, `deno add jsr:@forgesworn/qr@0.3.22` adds the package to your
 configuration. Continue to use npm for the ordinary Node/bundler installation.
 See [distribution](https://forgesworn.github.io/qr/distribution.html) for registry publication status and
 verification.
@@ -921,7 +921,7 @@ For the Maven Central distribution, configure Gradle with:
 
 ```kotlin
 repositories { mavenCentral() }
-dependencies { implementation("io.github.forgesworn:qr:0.3.21") }
+dependencies { implementation("io.github.forgesworn:qr:0.3.22") }
 ```
 
 See [distribution](https://forgesworn.github.io/qr/distribution.html) for publication status. The Maven group
@@ -951,7 +951,7 @@ vectors. Beyond them, its decoder was compared with the TypeScript on 603
 pictures kept outside this repository, each at four quarter turns: the
 same payload, the same location to the last bit and the same counted work
 on all 2,412 in that earlier qualification. Install the native crate with
-`cargo add forgesworn-qr@0.3.21`; see the [Rust guide](https://forgesworn.github.io/qr/rust.html) and
+`cargo add forgesworn-qr@0.3.22`; see the [Rust guide](https://forgesworn.github.io/qr/rust.html) and
 [API documentation](https://docs.rs/forgesworn-qr) for its input contracts.
 
 The npm package includes an optional WebAssembly backend, imported separately
@@ -1382,7 +1382,7 @@ Add the dependency from Maven Central in Gradle.
 
 ```kotlin
 repositories { mavenCentral() }
-dependencies { implementation("io.github.forgesworn:qr:0.3.21") }
+dependencies { implementation("io.github.forgesworn:qr:0.3.22") }
 ```
 
 ## Run a round trip with a padded luminance plane
@@ -1494,7 +1494,7 @@ Rust 1.96 or newer is required. Licensed under MIT.
 
 ```toml
 [dependencies]
-forgesworn-qr = "0.3.21"
+forgesworn-qr = "0.3.22"
 ```
 
 ```rust
@@ -1604,7 +1604,7 @@ and uses the [specified fallbacks](https://github.com/forgesworn/qr/blob/main/SP
 for kanji and unavailable ECIs. Payload bytes and text are distinct fields.
 
 To enable the optional `native-text` feature, run
-`cargo add forgesworn-qr@0.3.21 --features native-text`. This adds support
+`cargo add forgesworn-qr@0.3.22 --features native-text`. This adds support
 for Japanese Shift_JIS byte runs and kanji, Chinese QR hanzi, single-byte
 ECIs and UTF-16. Its tables occupy 39,936 bytes before linking. The hanzi
 table validates QR mode cells only. General GB 18030 byte runs, Big5 and
@@ -1667,9 +1667,9 @@ Only the optional npm camera entry fetches an asset automatically, its own `qr.w
 ## Install and pin
 
 ```sh
-npm install --save-exact @forgesworn/qr@0.3.21
-# Equivalent: pnpm add --save-exact @forgesworn/qr@0.3.21
-# Equivalent: yarn add --exact @forgesworn/qr@0.3.21
+npm install --save-exact @forgesworn/qr@0.3.22
+# Equivalent: pnpm add --save-exact @forgesworn/qr@0.3.22
+# Equivalent: yarn add --exact @forgesworn/qr@0.3.22
 ```
 
 Use `import` with Node 22.13+ or an ES2022-capable browser/bundler. The ordinary
@@ -1682,12 +1682,12 @@ The npm and JSR consumer tests check both binaries independently.
 ## JSR installation
 
 ```sh
-deno add jsr:@forgesworn/qr@0.3.21
+deno add jsr:@forgesworn/qr@0.3.22
 ```
 
 ```ts
-import { encode, decode } from 'jsr:@forgesworn/qr@0.3.21'
-import { loadWasm, wasmUrl } from 'jsr:@forgesworn/qr@0.3.21/wasm'
+import { encode, decode } from 'jsr:@forgesworn/qr@0.3.22'
+import { loadWasm, wasmUrl } from 'jsr:@forgesworn/qr@0.3.22/wasm'
 ```
 
 The JSR package provides the main, WASM and video entries. The bundled camera worker is npm-only. Supply WASM bytes explicitly when using
@@ -1702,7 +1702,7 @@ For Kotlin with Gradle:
 
 ```kotlin
 repositories { mavenCentral() }
-dependencies { implementation("io.github.forgesworn:qr:0.3.21") }
+dependencies { implementation("io.github.forgesworn:qr:0.3.22") }
 ```
 
 Import `dev.forgesworn.qr.*`. JVM 17 is required; only the Kotlin standard
@@ -1716,7 +1716,7 @@ under `META-INF/third-party/`. The documentation site serves the
 ## Native Rust
 
 ```sh
-cargo add forgesworn-qr@0.3.21
+cargo add forgesworn-qr@0.3.22
 ```
 
 See the [Rust guide](https://forgesworn.github.io/qr/rust.html) for API contracts, pixel layout and
