@@ -33,6 +33,13 @@ for (const width of [1280, 390]) {
     if(innerWidth!==${width})throw Error('wrong viewport '+innerWidth);
     if(document.documentElement.scrollWidth>innerWidth+1)throw Error('horizontal page overflow');
     for(const name of ['style.css','icon.svg','llms.txt','llms-full.txt','sitemap.xml'])if(!(await fetch(name)).ok)throw Error('missing '+name);
+    const bars=Array.from(document.querySelectorAll('.download-bar'));
+    if(bars.length!==5)throw Error('Missing download comparison');
+    const bytes=bars.map(bar=>Number(bar.parentElement.textContent.replaceAll(',','')));
+    for(const [i,bar] of bars.entries()){
+      const expected=bar.getBoundingClientRect().width*bytes[i]/Math.max(...bytes);
+      if(Math.abs(parseFloat(getComputedStyle(bar,'::before').width)-expected)>0.1)throw Error('Incorrect download scale');
+    }
     const samplePanel=document.querySelector('.sample');
     const controls=samplePanel.querySelectorAll('button');
     if(samplePanel.hidden||controls.length!==3)throw Error('Homepage scanner unavailable');

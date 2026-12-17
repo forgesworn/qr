@@ -1,5 +1,14 @@
 # Performance and verification
 
+## Browser download and QR photo results
+
+For a small browser download, import `decodeCompact` from `@forgesworn/qr`.
+It took 16,520 bytes gzipped in 0.3.21 and read 180 of 184 labelled photos
+correctly. ZXing-WASM 3.1.9 took 429,583 bytes including its binary and read
+171 correctly. Full TypeScript took 21,418 bytes and recovered one more
+photo than compact. [Compare the readers](docs/CHOOSING.md#photograph-comparison)
+or [repeat the comparison](benchmarks/2026-12-17-browser/README.md).
+
 ## Native Rust camera decoding
 
 The [17 December M1 comparison](benchmarks/native/README.md) tested

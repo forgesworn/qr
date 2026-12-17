@@ -6,10 +6,15 @@ Use `decode` for one QR Code Model 2 symbol per call or start a camera worker.
 
 ## Try it
 
-The demo reads a small, faint QR code from the
+This demo uses the full `decode` search. Try the small, faint QR code from the
 [conformance pack](../vectors/conformance/contrast-thresholds-dark.png),
 or an image you choose. Images you choose stay in the browser. The demo
 scales down images whose longest side exceeds 1,600 pixels.
+
+For a smaller download, the [homepage examples](index.md) use
+[`decodeCompact`](../README.md#keep-the-browser-download-small). That reader
+measured 16.5 kB gzipped and read 180 of 184 [test photos](CHOOSING.md#photograph-comparison)
+correctly.
 
 <!-- demo controls -->
 

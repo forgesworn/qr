@@ -1,9 +1,23 @@
 # @forgesworn/qr
 
-**Generate QR codes and read them back, entirely on the device.** ForgeSworn QR
-is a TypeScript QR code generator and scanner for browsers, workers and Node.
-Turn text or bytes into an SVG, canvas image or terminal code. Read a screenshot,
-a tilted label or a camera frame without sending pixels to a server.
+**Scan QR codes in 16.5 kB gzipped, with zero runtime dependencies.**
+On the same 184 labelled QR photos, [`decodeCompact`](#keep-the-browser-download-small)
+read **180** correctly with **zero wrong texts**. That’s nine more correct
+reads and a **96% smaller download** than ZXing-WASM 3.1.9.
+
+| Browser reader | Gzipped download | Correct / 184 | Wrong texts |
+|---|---:|---:|---:|
+| ForgeSworn QR 0.3.21 compact | 16,520 bytes | 180 | 0 |
+| ForgeSworn QR 0.3.21 full TypeScript | 21,418 bytes | 181 | 0 |
+| ZXing-WASM 3.1.9 | 429,583 bytes | 171 | 1 |
+
+ZXing-WASM supports more barcode formats and downloads about **26×** as
+many bytes as the compact QR reader. Sizes include each reader’s required
+WASM. These are [regression results](https://forgesworn.github.io/qr/choosing.html#photograph-comparison).
+Try your own images before choosing a reader.
+
+Generate SVGs, canvas images and terminal codes in TypeScript. Read photos,
+screenshots and camera frames locally in browsers, workers and Node.js.
 
 [Try a difficult scan](https://forgesworn.github.io/qr/) ·
 [Read your own image](https://forgesworn.github.io/qr/browser.html#try-it) ·
@@ -31,13 +45,15 @@ dependencies, account or API key. WebAssembly is optional.
 
 ## Why use it?
 
-- **Recover more difficult photos.** ForgeSworn QR 0.3.18 read **181 of 184**
-  labelled regression photos exactly with **zero wrong texts**.
-  ZXing-WASM 3.1.9 read 171, jsQR 1.4.0 read 155 and Paul Miller’s qr 0.7.2
-  read 144. All four rejected all 64 standard negatives. [Check the cases and limits](https://forgesworn.github.io/qr/choosing.html#photograph-comparison).
-- **Keep the download small.** If you only need to generate SVGs, import
-  `encode` and `toSvg`. For reading, [`decodeCompact`](#keep-the-browser-download-small)
-  took 16,520 bytes gzipped and read 180 of the 184 photos.
+- **Recover difficult photos.** Full `decode` read **181 of 184** photos
+  correctly, including a curved code the compact reader missed.
+  All readers rejected all 64 negative frames.
+- **Ship just the reader you use.** Import `decodeCompact` for the
+  small bundle. The [camera worker](#scan-with-the-camera) is separate
+  and loads the full WASM reader by default.
+- **Read native camera frames.** Rust’s [`decode::Scanner`](https://forgesworn.github.io/qr/rust.html#live-qr-frames)
+  borrows packed luminance directly. With `native-text`, full search returned
+  181 correct texts, up from 168. [See the M1 results and limitations](https://forgesworn.github.io/qr/performance.html#native-rust-camera-decoding).
 - **Keep the camera responsive.** Use [`createDecoder()`](#repeated-camera-frames)
   to follow one code. The separate [video reader](#decode-independent-video-frames-with-a-small-download)
   measured 16,900 bytes gzipped including WASM and led all three rivals
@@ -283,7 +299,7 @@ const read = (image: ImageData) => decodeCompact(image)?.text
 
 The compact reader can miss difficult pictures. Use `decode` for the
 full search, including curved-symbol recovery. See the
-[download and accuracy comparison](benchmarks/2026-12-13-m4/UPDATE.md).
+[download and accuracy comparison](https://forgesworn.github.io/qr/choosing.html#photograph-comparison).
 
 ### Decode independent video frames with a small download
 

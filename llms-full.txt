@@ -5,35 +5,43 @@ Generated from the versioned repository documents.
 
 <!-- Source: docs/index.md -->
 
-# Generate QR codes. Read the hard ones.
+# A 16.5 kB QR reader
 
-**ForgeSworn QR** makes SVGs, canvas images and terminal codes. It reads
-photos, screenshots and camera frames on the device. The TypeScript package
-has no runtime dependencies. Only the [camera entry](https://forgesworn.github.io/qr/browser.html#camera-options) fetches an asset, its own WASM reader.
+**96% smaller than ZXing-WASM** after gzip. Our compact reader decoded
+**180 of 184 test photos** correctly, nine more than ZXing-WASM.
+It missed four and never returned the wrong text.
+
+Scan locally in JavaScript with zero runtime dependencies. Generate SVGs,
+draw on canvas or print QR codes in the terminal.
 
 ```sh
 npm install @forgesworn/qr
 ```
 
-[Try your own image](https://forgesworn.github.io/qr/browser.html#try-it) [Quick start](https://forgesworn.github.io/qr/#quick-start)
+[Try your own image](https://forgesworn.github.io/qr/browser.html#try-it) [Compare readers](https://forgesworn.github.io/qr/#how-many-qr-codes-did-we-read-correctly)
 
 
 ## How many QR codes did we read correctly?
 
-**181 of 184 photos** with the full TypeScript reader. That’s 10 more correct
-reads than ZXing-WASM and 26 more than jsQR on the same photographs.
-Three photos gave no result. None returned the wrong text.
+We gave each reader the same 184 labelled QR photos. ForgeSworn QR 0.3.21
+with `decodeCompact` took **16,520 bytes** gzipped. ZXing-WASM 3.1.9 took
+**429,583 bytes**, about **26×** as much. ZXing also reads other barcode
+formats.
 
-| Reader | Exact | Missed | Wrong text |
-|---|---:|---:|---:|
-| ForgeSworn QR 0.3.18 | 181 | 3 | 0 |
-| ZXing-WASM 3.1.9 | 171 | 12 | 1 |
-| jsQR 1.4.0 | 155 | 18 | 11 |
-| Paul Miller’s qr 0.7.2 | 144 | 32 | 8 |
+| Reader | Gzip bytes | Exact | Missed | Wrong |
+|---|---:|---:|---:|---:|
+| ForgeSworn compact | 16,520 | 180 | 4 | 0 |
+| ForgeSworn full | 21,418 | 181 | 3 | 0 |
+| ZXing-WASM 3.1.9 | 429,583 | 171 | 12 | 1 |
+| jsQR 1.4.0 | 47,236 | 155 | 18 | 11 |
+| Paul Miller’s qr 0.7.2 | 17,018 | 144 | 32 | 8 |
 
-These labelled photos are regression tests. Results on your camera may differ.
-All four libraries rejected all 64 standard negatives.
-[Compare the readers and inspect the data](https://forgesworn.github.io/qr/choosing.html#photograph-comparison)
+The full TypeScript reader recovered one more curved code for a total of
+**181 of 184**. All five readers rejected all 64 negative frames.
+These are regression tests. Results on your camera may differ.
+
+[See the method and results](https://forgesworn.github.io/qr/choosing.html#photograph-comparison) ·
+[Use the compact reader](https://forgesworn.github.io/qr/guide.html#keep-the-browser-download-small)
 
 ## Quick start
 
@@ -49,25 +57,34 @@ const read = decodeModules(ticket.modules, ticket.size)
 console.log(read?.text) // TICKET-0427
 ```
 
-For a photo, pass the canvas pixels to [`decode`](https://forgesworn.github.io/qr/browser.html).
-A read gives you text, bytes and position. You decide what to do with them.
+Already have pixels from a canvas? Import just the compact reader so
+your bundler can leave out the larger search.
+
+```js
+import { decodeCompact } from '@forgesworn/qr'
+
+const result = decodeCompact(imageData)
+if (result) console.log(result.text)
+```
 
 ## Which QR reader should I use?
 
 - **Photos and screenshots** · Start with [`decode`](https://forgesworn.github.io/qr/guide.html#read-an-uploaded-picture-or-a-screenshot) for full recovery on difficult images.
 - **A small JavaScript download** · [`decodeCompact`](https://forgesworn.github.io/qr/guide.html#keep-the-browser-download-small) read 180 of 184 photos at 16,520 bytes gzipped.
-- **A live camera** · [`createDecoder()`](https://forgesworn.github.io/qr/browser.html#read-a-camera-frame) looks near the last code first and reads each frame afresh.
+- **A live camera** · The optional [camera worker](https://forgesworn.github.io/qr/browser.html#camera-options) manages capture and loads its own WASM reader by default. For frames you already capture, [`createDecoder()`](https://forgesworn.github.io/qr/browser.html#read-a-camera-frame) looks near the last code first and reads each frame afresh.
 - **Independent video frames** · [`@forgesworn/qr/video`](https://forgesworn.github.io/qr/guide.html#decode-independent-video-frames-with-a-small-download) trades some recovery for lower latency. The measured download was 16,900 bytes gzipped, including its pixel module.
 - **Batch generation** · [`@forgesworn/qr/wasm`](https://forgesworn.github.io/qr/guide.html#rust-and-webassembly) had the fastest warm encoder in our [M4 comparison](https://forgesworn.github.io/qr/choosing.html#speed-and-trade-offs).
 
-The JavaScript readers return one QR Code Model 2 result per call. Your app provides the viewfinder. [Compare alternatives](https://forgesworn.github.io/qr/choosing.html#when-another-library-is-a-better-fit)
-if you need several codes at once or other formats.
+The 16.5 kB download covers just `decodeCompact`. The camera worker and WASM readers are separate choices. [Compare alternatives](https://forgesworn.github.io/qr/choosing.html#when-another-library-is-a-better-fit) for other barcode formats.
 
 ## From browser to embedded board
 
 Use [TypeScript on npm](https://www.npmjs.com/package/@forgesworn/qr) or
 [Deno on JSR](https://jsr.io/@forgesworn/qr), read padded camera frames
 in [Kotlin/JVM](https://forgesworn.github.io/qr/kotlin.html), or generate and read codes in [native Rust](https://forgesworn.github.io/qr/rust.html).
+For native cameras, Rust’s [adaptive scanner](https://forgesworn.github.io/qr/rust.html#live-qr-frames)
+borrows packed luminance directly and uses NEON or AVX2 for RGBA on supported
+processors. [See the native measurements](https://forgesworn.github.io/qr/performance.html#native-rust-camera-decoding).
 The ports share [test vectors](https://github.com/forgesworn/qr/blob/main/vectors/README.md).
 
 For a display with no heap allocator, [the embedded Rust encoder](https://forgesworn.github.io/qr/embedded.html)
@@ -84,10 +101,24 @@ makes QR versions 1–8 with 543 bytes of caller-owned buffers.
 
 # @forgesworn/qr
 
-**Generate QR codes and read them back, entirely on the device.** ForgeSworn QR
-is a TypeScript QR code generator and scanner for browsers, workers and Node.
-Turn text or bytes into an SVG, canvas image or terminal code. Read a screenshot,
-a tilted label or a camera frame without sending pixels to a server.
+**Scan QR codes in 16.5 kB gzipped, with zero runtime dependencies.**
+On the same 184 labelled QR photos, [`decodeCompact`](https://forgesworn.github.io/qr/guide.html#keep-the-browser-download-small)
+read **180** correctly with **zero wrong texts**. That’s nine more correct
+reads and a **96% smaller download** than ZXing-WASM 3.1.9.
+
+| Browser reader | Gzipped download | Correct / 184 | Wrong texts |
+|---|---:|---:|---:|
+| ForgeSworn QR 0.3.21 compact | 16,520 bytes | 180 | 0 |
+| ForgeSworn QR 0.3.21 full TypeScript | 21,418 bytes | 181 | 0 |
+| ZXing-WASM 3.1.9 | 429,583 bytes | 171 | 1 |
+
+ZXing-WASM supports more barcode formats and downloads about **26×** as
+many bytes as the compact QR reader. Sizes include each reader’s required
+WASM. These are [regression results](https://forgesworn.github.io/qr/choosing.html#photograph-comparison).
+Try your own images before choosing a reader.
+
+Generate SVGs, canvas images and terminal codes in TypeScript. Read photos,
+screenshots and camera frames locally in browsers, workers and Node.js.
 
 [Try a difficult scan](https://forgesworn.github.io/qr/) ·
 [Read your own image](https://forgesworn.github.io/qr/browser.html#try-it) ·
@@ -115,13 +146,15 @@ dependencies, account or API key. WebAssembly is optional.
 
 ## Why use it?
 
-- **Recover more difficult photos.** ForgeSworn QR 0.3.18 read **181 of 184**
-  labelled regression photos exactly with **zero wrong texts**.
-  ZXing-WASM 3.1.9 read 171, jsQR 1.4.0 read 155 and Paul Miller’s qr 0.7.2
-  read 144. All four rejected all 64 standard negatives. [Check the cases and limits](https://forgesworn.github.io/qr/choosing.html#photograph-comparison).
-- **Keep the download small.** If you only need to generate SVGs, import
-  `encode` and `toSvg`. For reading, [`decodeCompact`](https://forgesworn.github.io/qr/guide.html#keep-the-browser-download-small)
-  took 16,520 bytes gzipped and read 180 of the 184 photos.
+- **Recover difficult photos.** Full `decode` read **181 of 184** photos
+  correctly, including a curved code the compact reader missed.
+  All readers rejected all 64 negative frames.
+- **Ship just the reader you use.** Import `decodeCompact` for the
+  small bundle. The [camera worker](https://forgesworn.github.io/qr/guide.html#scan-with-the-camera) is separate
+  and loads the full WASM reader by default.
+- **Read native camera frames.** Rust’s [`decode::Scanner`](https://forgesworn.github.io/qr/rust.html#live-qr-frames)
+  borrows packed luminance directly. With `native-text`, full search returned
+  181 correct texts, up from 168. [See the M1 results and limitations](https://forgesworn.github.io/qr/performance.html#native-rust-camera-decoding).
 - **Keep the camera responsive.** Use [`createDecoder()`](https://forgesworn.github.io/qr/guide.html#repeated-camera-frames)
   to follow one code. The separate [video reader](https://forgesworn.github.io/qr/guide.html#decode-independent-video-frames-with-a-small-download)
   measured 16,900 bytes gzipped including WASM and led all three rivals
@@ -367,7 +400,7 @@ const read = (image: ImageData) => decodeCompact(image)?.text
 
 The compact reader can miss difficult pictures. Use `decode` for the
 full search, including curved-symbol recovery. See the
-[download and accuracy comparison](https://github.com/forgesworn/qr/blob/main/benchmarks/2026-12-13-m4/UPDATE.md).
+[download and accuracy comparison](https://forgesworn.github.io/qr/choosing.html#photograph-comparison).
 
 ### Decode independent video frames with a small download
 
@@ -1050,10 +1083,15 @@ Use `decode` for one QR Code Model 2 symbol per call or start a camera worker.
 
 ## Try it
 
-The demo reads a small, faint QR code from the
+This demo uses the full `decode` search. Try the small, faint QR code from the
 [conformance pack](https://github.com/forgesworn/qr/blob/main/vectors/conformance/contrast-thresholds-dark.png),
 or an image you choose. Images you choose stay in the browser. The demo
 scales down images whose longest side exceeds 1,600 pixels.
+
+For a smaller download, the [homepage examples](https://forgesworn.github.io/qr/) use
+[`decodeCompact`](https://forgesworn.github.io/qr/guide.html#keep-the-browser-download-small). That reader
+measured 16.5 kB gzipped and read 180 of 184 [test photos](https://forgesworn.github.io/qr/choosing.html#photograph-comparison)
+correctly.
 
 
 ## Generate a code and read it back
@@ -1185,13 +1223,18 @@ for option and position differences. Use the
 
 # Choosing a QR library
 
-Use **ForgeSworn QR** (`@forgesworn/qr`) to generate and scan QR codes in
-the same TypeScript application. It works offline once installed. Your app
+**Need just QR?** The compact ForgeSworn reader is **96% smaller** than
+ZXing-WASM 3.1.9 after gzip. It read nine more photos correctly on the
+same 184-photo test. [See the comparison](https://forgesworn.github.io/qr/choosing.html#photograph-comparison).
+ZXing also supports other formats, including Data Matrix and Aztec.
+
+Use `@forgesworn/qr` to generate and scan QR codes in the same TypeScript
+application. It works offline once installed. Your app
 supplies pixels, handles permissions and decides what to do with a result.
 Only the optional [camera entry](https://forgesworn.github.io/qr/browser.html#camera-options) requests an asset, its own WASM reader. No API key is needed.
 
 [Try a scan](https://forgesworn.github.io/qr/browser.html#try-it) · [Install by platform](https://forgesworn.github.io/qr/distribution.html) ·
-[Read the release data](https://forgesworn.github.io/qr/qr-0.3.18-m4.json)
+[Download the 0.3.21 results](https://forgesworn.github.io/qr/qr-0.3.21-browser.json)
 
 ## Where it fits
 
@@ -1225,9 +1268,9 @@ pipeline, [Kotlin](https://forgesworn.github.io/qr/kotlin.html) reads padded lum
 
 ### Photograph comparison
 
-ForgeSworn QR **0.3.18** read 181 of 184 photos correctly in both full
-TypeScript and full WASM. An exact read means the returned text matched the
-label. A miss means the reader returned nothing. A wrong read means it
+ForgeSworn QR **0.3.21** read **180 of 184** photos correctly with
+`decodeCompact` and **181 of 184** with full TypeScript or full WASM.
+An exact read means the returned text matched the label. A miss means the reader returned nothing. A wrong read means it
 returned different text. The same RGBA pixels went to each reader.
 
 | Reader | Exact / 184 photos | Misses | Wrong texts | Exact / 192 synthetic | Gzip bytes |
@@ -1235,14 +1278,21 @@ returned different text. The same RGBA pixels went to each reader.
 | ForgeSworn TypeScript | 181 | 3 | 0 | 177 | 21,418 |
 | ForgeSworn compact | 180 | 4 | 0 | 177 | 16,520 |
 | ForgeSworn video | 174 | 10 | 0 | 174 | 16,900 |
-| ForgeSworn WASM full | 181 | 3 | 0 | 177 | 115,202 |
-| ForgeSworn WASM fast | 174 | 10 | 0 | 172 | 115,202 |
+| ForgeSworn WASM full | 181 | 3 | 0 | 177 | 115,637 |
+| ForgeSworn WASM fast | 174 | 10 | 0 | 172 | 115,637 |
 | ZXing-WASM 3.1.9 | 171 | 12 | 1 | 167 | 429,583 |
 | jsQR 1.4.0 | 155 | 18 | 11 | 135 | 47,236 |
 | Paul Miller’s qr 0.7.2 | 144 | 32 | 8 | 142 | 17,018 |
 | Miller with unlimited effort and time | 145 | 31 | 8 | 147 | 17,018 |
 
-All readers rejected all 64 standard negatives. The ForgeSworn readers
+The compact download saved **413,063 bytes** compared with ZXing-WASM.
+We bundled each reader separately with esbuild 0.27.0, minified for ES2022
+and measured gzip level 9 on the JavaScript and any required WASM.
+ZXing was set to QR only. Its binary also supports other barcode formats.
+The compact figure covers just the `decodeCompact` import. The camera
+worker and the full npm archive are separate.
+
+All readers rejected all 64 standard negatives. In the [0.3.18 control tests](https://github.com/forgesworn/qr/blob/main/benchmarks/2026-12-13-m4/UPDATE.md), the ForgeSworn readers
 also rejected 192 message-free grids and recognised 96 genuine empty
 messages. Check for a result object before testing its text. An empty
 string can be a valid payload.
@@ -1283,7 +1333,7 @@ photo p95. Small differences can reverse with system load.
 
 ### Which encoder should I use?
 
-Start with the TypeScript `encode` import. It measured 5,959 bytes gzipped
+In the 0.3.18 run, the TypeScript `encode` import measured 5,959 bytes gzipped
 on its own. The warm WASM encoder beat ZXing-WASM and Miller on median and
 p95 for all four fixed and four changing payload families. Miller had a
 lower median than our TypeScript encoder on changing URLs and fixed mixed
@@ -1291,7 +1341,8 @@ messages. jsQR has no encoder in this comparison.
 
 ### Reproduce the comparison
 
-- [Release results as JSON](https://github.com/forgesworn/qr/releases/download/v0.3.18/qr-0.3.18-m4.json) include input hashes, missed case IDs, exact versions, timings and build identities.
+- [0.3.21 browser bundles and photo results](https://forgesworn.github.io/qr/qr-0.3.21-browser.json) include gzip sizes, input hashes, missed cases and wrong results. [Repeat the measurements](https://github.com/forgesworn/qr/blob/main/benchmarks/2026-12-17-browser/README.md#reproduce) with the published npm package.
+- [0.3.18 M4 Max results as JSON](https://github.com/forgesworn/qr/releases/download/v0.3.18/qr-0.3.18-m4.json) include input hashes, missed case IDs, exact versions, timings and build identities.
 - [Run the comparison](https://github.com/forgesworn/qr/blob/main/benchmarks/2026-12-13-m4/UPDATE.md#reproduce) with the [labelled photos](https://github.com/forgesworn/qr/blob/main/vectors/photos.json). Check out `v0.3.18` for the release build. The two development runs in the report preceded the release rebuild.
 - Sizes use esbuild 0.27.0, minified ES2022, tree shaking and gzip level 9 on each required file, including WASM. The 118-byte margin between video and Miller depends on those settings.
 

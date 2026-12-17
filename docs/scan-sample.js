@@ -1,4 +1,4 @@
-import { decode, encode } from './qr-module/index.js'
+import { decodeCompact, encode } from './qr-module/index.js'
 
 const panel = document.querySelector('.sample')
 const canvas = panel.querySelector('canvas')
@@ -38,7 +38,7 @@ function show(choice) {
     context.stroke()
   }
   context.restore()
-  const result = decode(context.getImageData(0, 0, canvas.width, canvas.height))
+  const result = decodeCompact(context.getImageData(0, 0, canvas.width, canvas.height))
   output.textContent = result ? `Read locally · ${result.text}` : 'No readable QR code'
   output.classList.toggle('success', Boolean(result))
 }

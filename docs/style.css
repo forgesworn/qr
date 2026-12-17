@@ -51,6 +51,10 @@ footer { max-width: 1160px; margin: auto; border-top: 1px solid #cddbd1; padding
 .hero a:first-child:hover { background: #072e24; }
 .hero a:first-child::after { content: ' ↗'; }
 .home table { display: table; max-width: 52rem; font-variant-numeric: tabular-nums; }
+.home :is(th, td):nth-child(2) { width: 32%; }
+.download-bar { display: block; height: .35rem; margin-top: .2rem; background: #dce6e1; border-radius: .2rem; }
+.download-bar::before { content: ''; display: block; width: var(--width); height: 100%; background: #59756b; border-radius: inherit; }
+.home tbody tr:first-child .download-bar::before { background: #087451; }
 .home tbody tr:first-child { font-weight: 700; color: #0c5c43; background: #ebf6eb; }
 .sample { --mint: #b6f9bd; background: #103a32; color: #fff; padding: 1.5rem; border-radius: 1.2rem; text-align: center; position: relative; }
 .sample-view { padding: .6rem; position: relative; background: radial-gradient(circle, #9adbb952 1px, transparent 1.25px) center / 15px 15px; }
@@ -82,9 +86,13 @@ footer { max-width: 1160px; margin: auto; border-top: 1px solid #cddbd1; padding
   .sample canvas { width: min(100%, 196px); }
   .hero h1 { font-size: clamp(2rem, 9.2vw, 3rem); }
   .home table { font-size: .85rem; }
+  .home :is(th, td):nth-child(2) { width: 22%; }
+  .home :is(th, td):not(:first-child) { overflow-wrap: normal; }
   .home th, .home td { padding: .55rem .28rem; }
 }
 @media (max-width: 370px) {
+  .home th, .home td { padding-inline: .17rem; font-size: .79rem; }
+  .home :is(th, td):first-child { overflow-wrap: normal; }
   .sample button { font-size: .8rem; padding: .6rem .45rem; }
   .hero > div:first-child p:last-child { gap: .75rem; font-size: .9rem; }
 }
