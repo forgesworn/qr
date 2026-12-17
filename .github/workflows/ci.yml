@@ -80,6 +80,12 @@ jobs:
           node scripts/native-text.mjs --check
           rustup toolchain install 1.96.0 --profile minimal
           cargo +1.96.0 test --manifest-path rust/Cargo.toml --locked --release --features native-text --test conformance native_camera_photos -- --ignored
+      - run: node scripts/check-camera-readers.mjs
+      - name: Check the camera worker with and without WASM permission
+        run: |
+          export CHROME="$(command -v google-chrome)"
+          node scripts/serve-camera-bench.mjs 127.0.0.1 chrome wasm
+          node scripts/serve-camera-bench.mjs 127.0.0.1 chrome typescript
       - run: npx vitest run test/photos.test.ts --maxWorkers=1
       - run: ./gradlew test --console=plain --no-daemon --max-workers=2 --tests dev.forgesworn.qr.PhotosTest
         working-directory: kotlin
@@ -110,6 +116,7 @@ jobs:
           cargo package --locked
           version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"])')
           cargo test --locked --lib --manifest-path "target/package/forgesworn-qr-$version/Cargo.toml" --target-dir "$PWD/target"
+          cargo test --locked --features native-text --lib --manifest-path "target/package/forgesworn-qr-$version/Cargo.toml" --target-dir "$PWD/target"
           cargo test --locked --doc --manifest-path "target/package/forgesworn-qr-$version/Cargo.toml" --target-dir "$PWD/target"
           RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps
       - id: wasm-rebuild

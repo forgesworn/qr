@@ -2,7 +2,7 @@
 
 > Generate QR codes and scan photos, screenshots or camera frames locally in JavaScript and TypeScript. The MIT package has no runtime dependencies. It runs in browsers, Web Workers, Node.js 22.13+ and Deno. WebAssembly is optional.
 
-Use ForgeSworn QR for one QR Code Model 2 symbol per call, versions 1–40, levels L/M/Q/H. The app supplies RGBA or greyscale pixels, controls its camera and validates decoded data. The library makes no network requests. Use a multi-format reader for Data Matrix or Aztec, or a camera wrapper for a ready-made viewfinder.
+Use ForgeSworn QR for one QR Code Model 2 symbol per call, versions 1–40, levels L/M/Q/H. The app supplies RGBA or greyscale pixels, controls its camera and validates decoded data. The optional npm `@forgesworn/qr/camera` entry manages capture and a worker. Only this entry fetches an asset, its bundled qr.wasm. Use a multi-format reader for Data Matrix or Aztec, or a camera wrapper for a ready-made viewfinder.
 
 ## Install and run
 

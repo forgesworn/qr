@@ -2,7 +2,7 @@
 
 **ForgeSworn QR** makes SVGs, canvas images and terminal codes. It reads
 photos, screenshots and camera frames on the device. The TypeScript package
-has no runtime dependencies and makes no network requests.
+has no runtime dependencies. Only the [camera entry](BROWSER.md#camera-options) fetches an asset, its own WASM reader.
 
 ```sh
 npm install @forgesworn/qr
@@ -54,8 +54,7 @@ A read gives you text, bytes and position. You decide what to do with them.
 - **Independent video frames** · [`@forgesworn/qr/video`](../README.md#decode-independent-video-frames-with-a-small-download) trades some recovery for lower latency. The measured download was 16,900 bytes gzipped, including its pixel module.
 - **Batch generation** · [`@forgesworn/qr/wasm`](../README.md#rust-and-webassembly) had the fastest warm encoder in our [M4 comparison](CHOOSING.md#speed-and-trade-offs).
 
-The JavaScript readers return one QR Code Model 2 result per call. Your app
-handles camera permissions and the viewfinder. [Compare alternatives](CHOOSING.md#when-another-library-is-a-better-fit)
+The JavaScript readers return one QR Code Model 2 result per call. Your app provides the viewfinder. [Compare alternatives](CHOOSING.md#when-another-library-is-a-better-fit)
 if you need several codes at once or other formats.
 
 ## From browser to embedded board

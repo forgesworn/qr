@@ -21,14 +21,14 @@ packaging-only fix for the 0.3.0 library.
 
 CDNs are third-party delivery services. Pin an exact version for production and
 prefer self-hosting assets where you need control over availability and privacy.
-The library itself never fetches an asset automatically.
+Only the optional npm camera entry fetches an asset automatically, its own `qr.wasm`.
 
 ## Install and pin
 
 ```sh
-npm install --save-exact @forgesworn/qr@0.3.19
-# Equivalent: pnpm add --save-exact @forgesworn/qr@0.3.19
-# Equivalent: yarn add --exact @forgesworn/qr@0.3.19
+npm install --save-exact @forgesworn/qr@0.3.21
+# Equivalent: pnpm add --save-exact @forgesworn/qr@0.3.21
+# Equivalent: yarn add --exact @forgesworn/qr@0.3.21
 ```
 
 Use `import` with Node 22.13+ or an ES2022-capable browser/bundler. The ordinary
@@ -41,15 +41,15 @@ The npm and JSR consumer tests check both binaries independently.
 ## JSR installation
 
 ```sh
-deno add jsr:@forgesworn/qr@0.3.19
+deno add jsr:@forgesworn/qr@0.3.21
 ```
 
 ```ts
-import { encode, decode } from 'jsr:@forgesworn/qr@0.3.19'
-import { loadWasm, wasmUrl } from 'jsr:@forgesworn/qr@0.3.19/wasm'
+import { encode, decode } from 'jsr:@forgesworn/qr@0.3.21'
+import { loadWasm, wasmUrl } from 'jsr:@forgesworn/qr@0.3.21/wasm'
 ```
 
-The JSR package has the same API as npm. Supply WASM bytes explicitly when using
+The JSR package provides the main, WASM and video entries. The bundled camera worker is npm-only. Supply WASM bytes explicitly when using
 that backend. Keep npm as the normal installation route for Node and bundlers.
 Deno may defer a newly published version under its minimum dependency age policy.
 Our release consumer uses a per-command age override for the exact dependency-free
@@ -61,7 +61,7 @@ For Kotlin with Gradle:
 
 ```kotlin
 repositories { mavenCentral() }
-dependencies { implementation("io.github.forgesworn:qr:0.3.19") }
+dependencies { implementation("io.github.forgesworn:qr:0.3.21") }
 ```
 
 Import `dev.forgesworn.qr.*`. JVM 17 is required; only the Kotlin standard
@@ -75,7 +75,7 @@ under `META-INF/third-party/`. The documentation site serves the
 ## Native Rust
 
 ```sh
-cargo add forgesworn-qr@0.3.19
+cargo add forgesworn-qr@0.3.21
 ```
 
 See the [Rust guide](../rust/README.md) for API contracts, pixel layout and

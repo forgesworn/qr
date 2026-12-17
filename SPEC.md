@@ -2209,3 +2209,35 @@ zero is reported as UPC-A because both have the same bars. `Reading::gtin14`
 expands UPC-E and returns the same zero-padded key whichever of the equivalent
 symbols was read. The API decodes on the caller's device from the supplied
 pixels.
+
+## Optional npm camera entry
+
+`@forgesworn/qr/camera` exports `start(video, onRead, options)`. It returns
+a handle immediately. Its idempotent `stop()` cancels pending captures,
+terminates the worker, releases all acquired tracks including a late
+permission grant, and detaches only its own preview. Acquisition, playback,
+worker or capture failure stops the session before calling `onError`.
+
+The default is audio off and a preference for rear video at 1280 by 720.
+Sample the full frame unless a region is selected. Scale proportionally to
+fit the longest side within 1280 pixels by default, without enlargement.
+Send RGBA to a dedicated worker by transfer. Wait for the reply before
+scheduling another frame, with a default 80 ms gap. A miss never replays
+an earlier reading. A hit calls `onRead(firstText, frame)` with the sampled
+dimensions, hits and actual backend. Stop explicitly to suppress repeats.
+
+The worker uses the full Rust WASM decoder with host text support. By
+default it requests the package's own qr.wasm once, without credentials
+or redirects. It accepts packaged bytes for offline use. On load or
+compilation failure, explicit opt-out or a WASM decode exception it uses
+the full TypeScript decoder. Both use the same tracking policy. The
+default is one code. When asked for up to four, mask each estimated
+symbol box in a private copy and try again until a miss or the limit.
+These boxes are affine estimates from the finder centres. Masking cannot
+guarantee detection of every additional symbol.
+
+The optional `onFrame(frame, elapsedMs)` observes each reply including
+misses before `onRead`. Its elapsed time covers transfer and worker
+execution. The camera entry also exports `readCodes(decoder, image, limit)`
+for still RGBA frames. It uses the same one-to-four hit policy and leaves
+the caller's pixels unchanged.

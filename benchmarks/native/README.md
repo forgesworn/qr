@@ -3,7 +3,7 @@
 ## Apple M1, 17 December 2026
 
 The [two recorded processes](m1.txt) compare Rust 1.96.0 release builds
-of the original `163df98` and this change with `native-text`. Median
+of the original `163df98` and `0f75b47` with `native-text`. Median
 times below cover one pass over the same 184 preloaded, hash-checked
 photographs. Each RGBA pixel repeats the grey value across RGB with
 opaque alpha. Y uses the original packed greyscale. Each cell lists the

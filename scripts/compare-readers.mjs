@@ -7,7 +7,7 @@ import { cpus } from 'node:os'
 import { resolve } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { readPng } from '../test/png.ts'
-import { rgba, summary, timingFrames, validationFrames } from './comparison-fixtures.mjs'
+import { negativeFrames, rgba, summary, timingFrames, validationFrames } from './comparison-fixtures.mjs'
 
 assert(process.argv[2], 'Supply an isolated benchmark dependency directory')
 const dir = resolve(process.argv[2])
@@ -187,21 +187,7 @@ async function compare() {
     const qr = qrcode.create(text, { errorCorrectionLevel: ecc })
     return { size: qr.modules.size, modules: qr.modules.data }
   })
-  let seed = 0x71cc6441
-  const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) >>> 24
-  const controls = Array.from({ length: 64 }, (_, i) => {
-    const width = 320, height = 240
-    const data = Uint8Array.from({ length: width * height }, (_, j) => {
-      const x = j % width, y = Math.floor(j / width)
-      switch (i % 4) {
-        case 0: return random()
-        case 1: return (x + y + i) % 256
-        case 2: return (x >> (i % 5) ^ y >> (i % 4)) & 1 ? 30 : 200
-        default: return (x < 80 || y < 60) ? 200 : 80 + (random() >> 2)
-      }
-    })
-    return { name: 'negative-' + i, ...rgba({ data, width, height }) }
-  })
+  const controls = negativeFrames()
   for (const [name, frames] of Object.entries({ photos, synthetic, controls })) {
     const digest = createHash('sha256')
     const scores = Object.fromEntries(Object.keys(readers).map(n => [n, { exact: 0, missed: [], wrong: [] }]))
