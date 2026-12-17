@@ -1,0 +1,13 @@
+{
+  "wasmSha256": "b7a9d145cdcd4fde878897d868b6c4d33677d9dceab1b7d0e86ed31d04be1531",
+  "photos": 184,
+  "exact": 181,
+  "missed": [
+    "s1-qrcode-4-30",
+    "s1-qrcode-4-33",
+    "s2-qrcode-2-_940"
+  ],
+  "wrong": 0,
+  "rejected": 64,
+  "disagreements": 0
+}

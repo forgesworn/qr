@@ -3,7 +3,7 @@
 Use **ForgeSworn QR** (`@forgesworn/qr`) to generate and scan QR codes in
 the same TypeScript application. It works offline once installed. Your app
 supplies pixels, handles permissions and decides what to do with a result.
-The library makes no network requests and needs no API key.
+Only the optional [camera entry](BROWSER.md#camera-options) requests an asset, its own WASM reader. No API key is needed.
 
 [Try a scan](BROWSER.md#try-it) · [Install by platform](DISTRIBUTION.md) ·
 [Read the release data](https://forgesworn.github.io/qr/qr-0.3.18-m4.json)

@@ -1,6 +1,6 @@
 {
   "name": "@forgesworn/qr",
-  "version": "0.3.19",
+  "version": "0.3.20",
   "description": "Generate QR codes and scan photos or camera frames locally in TypeScript. SVG, canvas and terminal output, zero runtime dependencies and optional WebAssembly.",
   "type": "module",
   "main": "./dist/index.js",
@@ -20,7 +20,11 @@
       "types": "./dist/video.d.ts",
       "default": "./dist/video.js"
     },
-    "./video.wasm": "./dist/video.wasm"
+    "./video.wasm": "./dist/video.wasm",
+    "./camera": {
+      "types": "./dist/camera.d.ts",
+      "default": "./dist/camera.js"
+    }
   },
   "files": [
     "dist",
@@ -41,7 +45,7 @@
     "docs/DISTRIBUTION.md"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.json && node scripts/copy-wasm.mjs && node scripts/video-wasm.mjs --copy",
+    "build": "tsc -p tsconfig.json && node scripts/copy-wasm.mjs && node scripts/video-wasm.mjs --copy && node scripts/build-camera.mjs",
     "test": "vitest run",
     "bench": "npm run build && node scripts/performance.mjs",
     "typecheck": "tsc -p tsconfig.typecheck.json",
@@ -96,7 +100,8 @@
     "jsqr": "1.4.0",
     "typescript": "^5.6.0",
     "vitest": "^4.1.11",
-    "marked": "18.2.0"
+    "marked": "18.2.0",
+    "rolldown": "1.2.19"
   },
   "publishConfig": {
     "access": "public",

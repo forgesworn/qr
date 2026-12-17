@@ -58,3 +58,21 @@ export function summary(values) {
   const sorted = [...values].sort((a, b) => a - b)
   return { medianMs: sorted[Math.floor(sorted.length / 2)], p95Ms: sorted[Math.ceil(sorted.length * 0.95) - 1] }
 }
+
+export function negativeFrames() {
+  let seed = 0x71cc6441
+  const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) >>> 24
+  return Array.from({ length: 64 }, (_, i) => {
+    const width = 320, height = 240
+    const data = Uint8Array.from({ length: width * height }, (_, j) => {
+      const x = j % width, y = Math.floor(j / width)
+      switch (i % 4) {
+        case 0: return random()
+        case 1: return (x + y + i) % 256
+        case 2: return (x >> (i % 5) ^ y >> (i % 4)) & 1 ? 30 : 200
+        default: return (x < 80 || y < 60) ? 200 : 80 + (random() >> 2)
+      }
+    })
+    return { name: 'negative-' + i, ...rgba({ data, width, height }) }
+  })
+}

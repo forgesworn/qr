@@ -11,7 +11,7 @@ const scratch = mkdtempSync(join(tmpdir(), 'qr-package-'))
 try {
   const packed = JSON.parse(execFileSync('npm', ['pack', '--json', '--pack-destination', scratch], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }))
   const archive = join(scratch, packed[0].filename)
-  for (const path of ['dist/qr.wasm', 'dist/video.wasm', 'dist/video.js', 'dist/video.d.ts', 'dist/video-manifest.json', 'dist/compact.js', 'dist/compact.d.ts', 'dist/index.d.ts', 'dist/wasm.d.ts',
+  for (const path of ['dist/camera.js', 'dist/camera.d.ts', 'dist/qr.wasm', 'dist/video.wasm', 'dist/video.js', 'dist/video.d.ts', 'dist/video-manifest.json', 'dist/compact.js', 'dist/compact.d.ts', 'dist/index.d.ts', 'dist/wasm.d.ts',
     'LICENSE', 'README.md', 'SPEC.md', 'llms.txt', 'llms-full.txt',
     'docs/BROWSER.md', 'docs/KOTLIN.md', 'docs/EMBEDDED.md', 'docs/CHOOSING.md',
     'SECURITY.md', 'THIRD_PARTY_NOTICES.md', 'licenses/RUST-MIT.txt',
@@ -31,6 +31,8 @@ try {
     import { strict as assert } from 'node:assert';
     import { readFile } from 'node:fs/promises';
     import { encode, decodeCompact, decodeModules, createDecoder, QrCapacityError } from '@forgesworn/qr';
+    import { start } from '@forgesworn/qr/camera';
+    assert.equal(typeof start, 'function');
     import { loadWasm, wasmUrl } from '@forgesworn/qr/wasm';
     import { loadVideoReader, videoUrl } from '@forgesworn/qr/video';
     assert.equal(import.meta.resolve('@forgesworn/qr/video.wasm'), videoUrl);

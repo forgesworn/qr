@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.20
+
+- Added the optional npm camera entry with rear-camera preference, one frame in flight, a bundled worker, Rust WASM and TypeScript fallback.
+- Added camera session checks for all 184 photos and 64 negative frames and a reproducible browser worker benchmark.
+
 ## 0.3.19
 
 - Try tilted, inverted and damaged QR codes in the [live browser demo](https://forgesworn.github.io/qr/). All three examples run locally.
