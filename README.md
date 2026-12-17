@@ -86,11 +86,11 @@ the version; changes are listed in [CHANGELOG.md](CHANGELOG.md).
 JSR uses the same TypeScript API, including the optional WASM entry point:
 
 ```ts
-import { encode, toSvg } from 'jsr:@forgesworn/qr@0.3.20'
-import { loadWasm, wasmUrl } from 'jsr:@forgesworn/qr@0.3.20/wasm'
+import { encode, toSvg } from 'jsr:@forgesworn/qr@0.3.21'
+import { loadWasm, wasmUrl } from 'jsr:@forgesworn/qr@0.3.21/wasm'
 ```
 
-For Deno projects, `deno add jsr:@forgesworn/qr@0.3.20` adds the package to your
+For Deno projects, `deno add jsr:@forgesworn/qr@0.3.21` adds the package to your
 configuration. Continue to use npm for the ordinary Node/bundler installation.
 See [distribution](docs/DISTRIBUTION.md) for registry publication status and
 verification.
@@ -804,7 +804,7 @@ For the Maven Central distribution, configure Gradle with:
 
 ```kotlin
 repositories { mavenCentral() }
-dependencies { implementation("io.github.forgesworn:qr:0.3.20") }
+dependencies { implementation("io.github.forgesworn:qr:0.3.21") }
 ```
 
 See [distribution](docs/DISTRIBUTION.md) for publication status. The Maven group
@@ -834,11 +834,11 @@ vectors. Beyond them, its decoder was compared with the TypeScript on 603
 pictures kept outside this repository, each at four quarter turns: the
 same payload, the same location to the last bit and the same counted work
 on all 2,412 in that earlier qualification. Install the native crate with
-`cargo add forgesworn-qr@0.3.20`; see the [Rust guide](rust/README.md) and
+`cargo add forgesworn-qr@0.3.21`; see the [Rust guide](rust/README.md) and
 [API documentation](https://docs.rs/forgesworn-qr) for its input contracts.
 
 The npm package includes an optional WebAssembly backend, imported separately
-from the TypeScript entry. The bundled module is about 286 kB (280 KiB) before compression.
+from the TypeScript entry. The bundled module is about 288 kB (281 KiB) before compression.
 Fetch and instantiate it once, then reuse it for frames. A live camera
 with occasional broadband interference can opt into
 `loadWasm(bytes, { search: 'preview' })` to skip apparent static.
@@ -892,10 +892,12 @@ this while parsing each segment, preserving mixed encodings and rejecting
 invalid hanzi cells. It bundles no character tables. A host lacking a character
 set follows the documented platform fallback.
 
-The standalone Rust port and its default WASM build still carry no character
-tables: unsupported characters use the documented replacement rules and hanzi
-is refused. The packaged module enables Rust's `host-text` feature and uses
-ABI 2; the standalone module uses ABI 1. Supply the packaged module to `loadWasm`.
+Default native Rust and standalone WASM carry no character tables and
+refuse hanzi. The [Rust guide](rust/README.md) covers the adaptive
+`decode::Scanner` and optional `native-text` Cargo feature for kanji,
+hanzi, Shift_JIS and additional ECIs. The packaged WASM module enables
+Rust’s `host-text` feature and uses ABI 2. Standalone WASM uses ABI 1.
+Supply the packaged module to `loadWasm`.
 
 ```bash
 cd rust

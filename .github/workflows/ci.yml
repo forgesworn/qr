@@ -75,6 +75,11 @@ jobs:
           java-version: 17
       - run: npm ci
       - run: npm run fetch-photos
+      - name: Verify native text tables and adaptive camera reads
+        run: |
+          node scripts/native-text.mjs --check
+          rustup toolchain install 1.96.0 --profile minimal
+          cargo +1.96.0 test --manifest-path rust/Cargo.toml --locked --release --features native-text --test conformance native_camera_photos -- --ignored
       - run: node scripts/check-camera-readers.mjs
       - name: Check the camera worker with and without WASM permission
         run: |
@@ -105,11 +110,13 @@ jobs:
       - run: rustup toolchain install 1.96.0 --profile minimal --target wasm32-unknown-unknown
       - run: rustup override set 1.96.0
       - run: cargo test --locked --all-features
+      - run: cargo test --locked --test conformance symbols
       - name: Verify the published Rust crate and API documentation
         run: |
           cargo package --locked
           version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"])')
           cargo test --locked --lib --manifest-path "target/package/forgesworn-qr-$version/Cargo.toml" --target-dir "$PWD/target"
+          cargo test --locked --features native-text --lib --manifest-path "target/package/forgesworn-qr-$version/Cargo.toml" --target-dir "$PWD/target"
           cargo test --locked --doc --manifest-path "target/package/forgesworn-qr-$version/Cargo.toml" --target-dir "$PWD/target"
           RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps
       - id: wasm-rebuild

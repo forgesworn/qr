@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.21
+
+- Native Rust can borrow packed luminance directly and convert RGBA with
+  NEON or AVX2. The optional `decode::Scanner` chooses one search per frame.
+- Enable `native-text` for QR kanji and hanzi, Shift_JIS, single-byte
+  ECIs and UTF-16. Default builds retain their table-free behaviour.
+
 ## 0.3.20
 
 - Added the optional npm camera entry with rear-camera preference, one frame in flight, a bundled worker, Rust WASM and TypeScript fallback.

@@ -26,9 +26,9 @@ Only the optional npm camera entry fetches an asset automatically, its own `qr.w
 ## Install and pin
 
 ```sh
-npm install --save-exact @forgesworn/qr@0.3.20
-# Equivalent: pnpm add --save-exact @forgesworn/qr@0.3.20
-# Equivalent: yarn add --exact @forgesworn/qr@0.3.20
+npm install --save-exact @forgesworn/qr@0.3.21
+# Equivalent: pnpm add --save-exact @forgesworn/qr@0.3.21
+# Equivalent: yarn add --exact @forgesworn/qr@0.3.21
 ```
 
 Use `import` with Node 22.13+ or an ES2022-capable browser/bundler. The ordinary
@@ -41,12 +41,12 @@ The npm and JSR consumer tests check both binaries independently.
 ## JSR installation
 
 ```sh
-deno add jsr:@forgesworn/qr@0.3.20
+deno add jsr:@forgesworn/qr@0.3.21
 ```
 
 ```ts
-import { encode, decode } from 'jsr:@forgesworn/qr@0.3.20'
-import { loadWasm, wasmUrl } from 'jsr:@forgesworn/qr@0.3.20/wasm'
+import { encode, decode } from 'jsr:@forgesworn/qr@0.3.21'
+import { loadWasm, wasmUrl } from 'jsr:@forgesworn/qr@0.3.21/wasm'
 ```
 
 The JSR package provides the main, WASM and video entries. The bundled camera worker is npm-only. Supply WASM bytes explicitly when using
@@ -61,7 +61,7 @@ For Kotlin with Gradle:
 
 ```kotlin
 repositories { mavenCentral() }
-dependencies { implementation("io.github.forgesworn:qr:0.3.20") }
+dependencies { implementation("io.github.forgesworn:qr:0.3.21") }
 ```
 
 Import `dev.forgesworn.qr.*`. JVM 17 is required; only the Kotlin standard
@@ -75,7 +75,7 @@ under `META-INF/third-party/`. The documentation site serves the
 ## Native Rust
 
 ```sh
-cargo add forgesworn-qr@0.3.20
+cargo add forgesworn-qr@0.3.21
 ```
 
 See the [Rust guide](../rust/README.md) for API contracts, pixel layout and

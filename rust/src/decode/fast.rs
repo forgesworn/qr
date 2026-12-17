@@ -2,14 +2,14 @@
 
 use super::{
     binarise, find_finders, finder_triples, invert, locate, place, read, thresholds, BitImage,
-    Edges, Inversion, Luminance, Reading, Thresholds, Work, TOLERANCES,
+    Edges, Inversion, Plane, Reading, Thresholds, Work, TOLERANCES,
 };
 use crate::refine::second_look;
 
 /// Otsu's split estimates the two colours. Only use their midpoint if
 /// the histogram has a valley there. A sample can miss a small symbol,
 /// so a constant sample still gets the ordinary local thresholds.
-fn levels(image: &Luminance) -> (Thresholds, bool, bool) {
+fn levels(image: &Plane) -> (Thresholds, bool, bool) {
     let mut histogram = [0u32; 256];
     let step = (image.data.len() / 6144) | 1;
     for &v in image.data.iter().step_by(step) {
@@ -87,7 +87,7 @@ fn same_edges(image: &BitImage) -> bool {
 }
 
 pub(super) fn search(
-    image: &Luminance,
+    image: &Plane,
     inversion: Inversion,
     mut work: Option<&mut Work>,
 ) -> Option<Reading> {
@@ -203,7 +203,7 @@ mod tests {
 
     #[test]
     fn a_flat_sample_does_not_rule_out_structure_between_samples() {
-        let mut image = Luminance {
+        let mut image = crate::binarise::Image {
             width: 192,
             height: 128,
             data: vec![255; 192 * 128],
@@ -214,7 +214,7 @@ mod tests {
                 image.data[i] = 0;
             }
         }
-        let (levels, global, _) = levels(&image);
+        let (levels, global, _) = levels(&image.plane());
         assert!(!global && !levels.uniform);
     }
 

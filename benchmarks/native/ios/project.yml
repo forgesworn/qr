@@ -1,0 +1,23 @@
+name: QRReplay
+options:
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  QRReplay:
+    type: application
+    platform: iOS
+    sources:
+      - path: Replay.swift
+    dependencies:
+      - sdk: libiconv.tbd
+      - sdk: Security.framework
+      - framework: libreplay.a
+        embed: false
+    settings:
+      LIBRARY_SEARCH_PATHS: "$(inherited) $(PROJECT_DIR)"
+      PRODUCT_BUNDLE_IDENTIFIER: dev.forgesworn.qr.replay
+      GENERATE_INFOPLIST_FILE: YES
+      INFOPLIST_KEY_UILaunchScreen_Generation: YES
+      SWIFT_OBJC_BRIDGING_HEADER: Replay.h
+      SWIFT_VERSION: "5.0"
+      TARGETED_DEVICE_FAMILY: "1"

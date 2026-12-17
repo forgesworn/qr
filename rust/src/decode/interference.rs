@@ -1,8 +1,8 @@
-use super::Luminance;
+use super::Plane;
 
 /// Look for broadband interference. A single structured block, or even one
 /// small finder anywhere in the picture, keeps the ordinary search.
-pub(super) fn interference(image: &Luminance) -> bool {
+pub(super) fn interference(image: &Plane) -> bool {
     let (data, width, height) = (&image.data, image.width, image.height);
     if width < 128 || height < 128 {
         return false;
@@ -90,7 +90,7 @@ pub(super) fn interference(image: &Luminance) -> bool {
 }
 
 #[inline(never)]
-fn tiny_finder<const W: usize>(image: &Luminance, start: usize, y: usize, inverted: bool) -> u32 {
+fn tiny_finder<const W: usize>(image: &Plane, start: usize, y: usize, inverted: bool) -> u32 {
     let (data, width, height) = (&image.data, image.width, image.height);
     let mask = 0x8080808080808080u64 >> ((8 - W) * 8);
     let ring = 0x80 | (0x80 << ((W - 1) * 8));
@@ -147,12 +147,12 @@ mod tests {
                 (state >> 24) as u8
             })
             .collect();
-        let noise = Luminance {
+        let noise = crate::binarise::Image {
             width,
             height,
             data,
         };
-        assert!(interference(&noise));
+        assert!(interference(&noise.plane()));
         for w in 7usize..=8 {
             for h in 7usize..=8 {
                 for inverted in [true, false] {
@@ -165,7 +165,7 @@ mod tests {
                                 | (u8::from((distance == 1) ^ inverted) << 7);
                         }
                     }
-                    assert!(!interference(&picture));
+                    assert!(!interference(&picture.plane()));
                 }
             }
         }

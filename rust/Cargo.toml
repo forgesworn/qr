@@ -1,6 +1,6 @@
 [package]
 name = "forgesworn-qr"
-version = "0.3.20"
+version = "0.3.21"
 edition = "2021"
 rust-version = "1.96"
 license = "MIT"
@@ -22,6 +22,8 @@ crate-type = ["rlib", "cdylib"]
 [features]
 # The packaged JavaScript adapter supplies platform character-set decoding.
 host-text = []
+# Opt in to native character tables without changing either WebAssembly ABI.
+native-text = []
 
 [dependencies]
 

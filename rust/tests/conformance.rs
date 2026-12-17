@@ -300,11 +300,8 @@ fn triples_and_placements() {
     eprintln!("placements: {maps_matched} maps for {placed} frames matched (count, order, size, alignment, nine numbers exactly)");
 }
 
-/// The entries whose text needs a platform character-set decoder, which this port
-/// has none of. SPEC.md ("Text for kanji and other ECIs") says what a platform
-/// lacking the set gives: a kanji character is a single U+FFFD, and so is a hanzi
-/// character that reads at all. For these three the test asserts `bytes` as
-/// recorded and the SPEC-prescribed text in place of the recorded one.
+/// Only the table-free build needs exceptions to the shared text readings.
+const TABLES: bool = cfg!(all(feature = "native-text", not(target_arch = "wasm32")));
 const NEEDS_A_CHARSET: [(&str, &str); 2] = [
     ("ECI 26, UTF-8, around a kanji segment", "\u{e9}\u{fffd}\u{e9}"),
     ("kanji mode", "\u{fffd}\u{fffd}"),
@@ -334,7 +331,7 @@ fn symbols() {
         }
         let got = decode_modules(&modules, size);
         let want = &entry["result"];
-        if REFUSED_HERE.contains(&name) {
+        if !TABLES && REFUSED_HERE.contains(&name) {
             assert!(!want.is_null(), "{name}: the reference reads this one");
             assert!(got.is_none(), "{name}: this port refuses hanzi symbols");
             refused += 1;
@@ -355,7 +352,7 @@ fn symbols() {
         assert_eq!(p.eci.iter().map(|&v| v as u64).collect::<Vec<_>>(), eci, "{name}: eci");
         assert_eq!(p.corrected as u64, want["corrected"].as_u64().unwrap(), "{name}: corrected");
         assert_eq!(got.mirrored, want["mirrored"].as_bool().unwrap(), "{name}: mirrored");
-        if let Some((_, text)) = NEEDS_A_CHARSET.iter().find(|(n, _)| *n == name) {
+        if let Some((_, text)) = NEEDS_A_CHARSET.iter().find(|(n, _)| !TABLES && *n == name) {
             assert_eq!(&p.text, text, "{name}: text for a platform without the character set");
             by_spec += 1;
         } else {
@@ -363,7 +360,7 @@ fn symbols() {
         }
         read += 1;
     }
-    assert_eq!(by_spec, NEEDS_A_CHARSET.len(), "every named entry must be in the pack");
+    assert_eq!(by_spec, if TABLES { 0 } else { NEEDS_A_CHARSET.len() }, "every named entry must be in the pack");
     eprintln!(
         "symbols: {} of {} entries matched ({read} read, {refused} refused; {by_spec} of the read ones checked for text against SPEC.md, not the recording)",
         read + refused,
@@ -481,4 +478,40 @@ fn row_stride_and_bad_arguments() {
     assert!(decode(&grey.data, grey.width, grey.height, 1, grey.width - 1, Inversion::Both, None).is_none());
     assert!(decode(&grey.data[..grey.data.len() - 1], grey.width, grey.height, 1, grey.width, Inversion::Both, None).is_none());
     assert!(decode(&grey.data, 0, grey.height, 1, 0, Inversion::Both, None).is_none());
+}
+
+/// Exercise the same hash-checked camera corpus as the JS/JVM readers. The
+/// opt-in photo job fetches it first. Never print the photo payloads.
+#[cfg(all(feature = "native-text", not(target_arch = "wasm32")))]
+#[test]
+#[ignore = "requires npm run fetch-photos"]
+fn native_camera_photos() {
+    use forgesworn_qr::decode::{decode_fast, Scanner};
+    let manifest: Value = serde_json::from_slice(&std::fs::read(vectors().join("photos.json")).unwrap()).unwrap();
+    let photos = manifest["photos"].as_array().unwrap();
+    assert_eq!(photos.len(), 184);
+    let mut scores = [0; 3];
+    for photo in photos {
+        let id = photo["id"].as_str().unwrap();
+        let frame = load_grey(&format!("photos-cache/grey/{id}.png"));
+        let expected = std::fs::read(vectors().join(format!("photos-cache/raw/{id}.txt"))).unwrap();
+        assert_eq!(sha(&frame.data), photo["pixelsSha256"], "{id}");
+        assert_eq!(sha(&expected), photo["textSha256"], "{id}");
+        let (y, w, h) = (&frame.data, frame.width, frame.height);
+        let full = decode(y, w, h, 1, w, Inversion::Both, None);
+        let fast = decode_fast(y, w, h, 1, w, Inversion::Both, None);
+        let mut scanner = Scanner::default();
+        let mut next = || scanner.decode(y, w, h, 1, w, Inversion::Both);
+        assert!(next() == fast, "{id}: first frame");
+        let second = next();
+        assert!(second.as_ref() == fast.as_ref().or(full.as_ref()), "{id}: second frame");
+        assert!(next() == second, "{id}: continued tracking");
+        for (score, result) in scores.iter_mut().zip([full, fast, second]) {
+            if let Some(result) = result {
+                assert!(result.payload.text.as_bytes() == expected, "{id}: incorrect text");
+                *score += 1;
+            }
+        }
+    }
+    assert!(scores[0] >= 181 && scores[1] >= 174 && scores[2] >= 181, "{scores:?}");
 }

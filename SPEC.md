@@ -601,6 +601,38 @@ is never evidence that the current frame is readable. The stateless pipeline
 and its conformance work counters are unchanged. The additional cropped search
 has the same work caps as an ordinary call on that smaller picture.
 
+### Native Rust camera scanner
+
+The Rust picture readers borrow exactly the visible bytes of a packed
+one-channel plane. Padded rows are packed before searching. RGBA conversion
+may use NEON on AArch64 or AVX2 on x86-64 when available. Every integer
+grey and alpha value, including partial rows, must match step 1.
+
+The opt-in `decode::Scanner` applies one search per frame with the same input
+contract and polarity choices as `decode::decode`. It reuses its conversion
+buffer, stores 256 luminance samples and never retains a caller buffer,
+location or result. Each output is read from the current frame. A dimension
+or polarity change starts a new sequence. Bad input clears the scanner and
+returns `None`. Calling `reset()` clears all history and releases the buffer.
+`used_full_search()` reports whether the last call used full search and is
+false after a reset.
+
+The scanner starts with fast search. It samples a 16 by 16 grid, taking
+coordinate `floor((2i + 1) * length / 32)` on each axis. A frame is steady
+if its mean absolute sample change from the preceding frame is at most 8.
+The decision for each subsequent frame follows these rules in order.
+
+1. After seven consecutive fast misses, use full search regardless of motion.
+2. After a full miss, use fast search until a success or rule 1.
+3. After a full success, use full search again if steady.
+4. Otherwise, after any fast miss, use full search if steady.
+5. Use fast search in all other cases.
+
+A fast success clears the missed-frame count and the previous full-search
+decision. A full search resets the counter even when it misses. A single
+frame may therefore miss a symbol that a full search could read. Call
+`decode::decode` directly when every frame needs full recovery.
+
 ### Optional WebAssembly adapter
 
 The separate `@forgesworn/qr/wasm` entry exports `wasmUrl`, the bundled asset's
@@ -618,8 +650,9 @@ boundaries, ECI changes and rejection of invalid hanzi cells; raw bytes remain
 unchanged. The callback receives borrowed input and a bounded Rust-owned
 UTF-8 output buffer, never calls back into the module and retains no memory
 views. Unsupported host character sets follow the platform fallback below.
-Standalone Rust and its default WASM build retain their table-free contract
-and ABI 1; they are distinct from the packaged ABI 2 module.
+Default native Rust remains table-free. Standalone WASM uses ABI 1 and
+the same table-free rules. The native-only `native-text` feature does not
+affect either WASM build.
 
 Input bytes are copied to private reusable linear memory. Native result handles
 are freed on success or JavaScript extraction failure. Returned byte and module
@@ -2029,8 +2062,16 @@ Every port must agree on these:
 - What is left to the platform is which of the sets above it has, and
   their exact mapping tables; a platform's tables may differ from another's
   for rare code points. The JVM lacks ISO 8859-10 and -14 on a standard
-  JDK, for instance, Node 22 lacks ISO 8859-16, and the Rust port has none
-  but the ones read by hand.
+  JDK, for instance, and Node 22 lacks ISO 8859-16.
+
+Native Rust by default implements ECIs 1, 3, 23, 26, 27 and 170, uses
+U+FFFD for each kanji character, and refuses hanzi symbols because it cannot
+validate empty cells. With `native-text`, native builds also implement
+kanji and hanzi modes, implicit Shift_JIS, the single-byte ECIs above,
+ECI 20 and ECIs 25 and 33. QR hanzi uses a restricted cell table. General
+Big5, GB 18030 and EUC-KR byte runs still use the unsupported ECI fallback.
+The native tables are regenerated with `node scripts/native-text.mjs --write`.
+Changing the tables does not change how payload bytes are represented.
 
 `test/charsets.json` records the JavaScript platform's text for every
 13-bit kanji value and every 13-bit hanzi value (U+0000 where it makes the
