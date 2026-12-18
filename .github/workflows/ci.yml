@@ -38,7 +38,10 @@ jobs:
           distribution: temurin
           java-version: 17
       - run: ./gradlew test :core:publishAllPublicationsToStagingRepository --console=plain --no-daemon --max-workers=2
-      - name: Check Maven artefacts and isolated consumer
+      - name: Stage the Android scanner into the same bundle
+        working-directory: android
+        run: ./gradlew :scanner:publishReleasePublicationToStagingRepository --console=plain --no-daemon --max-workers=2
+      - name: Check Maven artefacts and isolated consumers
         working-directory: .
         run: python3 scripts/check-maven.py
 

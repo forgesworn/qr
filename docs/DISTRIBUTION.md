@@ -72,6 +72,16 @@ HTML format and includes the [third-party notices](../kotlin/core/src/javadoc/no
 under `META-INF/third-party/`. The documentation site serves the
 [MIT licence](https://forgesworn.github.io/qr/LICENSE.txt) with the browser demo.
 
+## Android scanner
+
+`io.github.forgesworn:qr-scanner` is a CameraX scanner view built on the Kotlin
+library; see [android/README.md](../android/README.md). It is not yet published.
+From the next release it ships to Maven Central with the core, at the same
+version. It needs minSdk 24 and compileSdk 35. Beyond the core and the Kotlin
+standard library, its runtime dependencies are AndroidX only: CameraX
+(`camera-core`, `camera-camera2`, `camera-lifecycle`, `camera-view`) and
+`androidx.activity`, with no Play services or ML Kit.
+
 ## Native Rust
 
 ```sh
@@ -175,8 +185,12 @@ extension; only its staged URL changes, and its bytes must retain the release
 hash. The repository and npm WASM filenames remain unchanged.
 
 `release-maven.yml` tests and stages the JVM 17 library, sources, generated API
-documentation and Maven metadata. Its only runtime dependency is the Kotlin
-standard library. The `maven-central` environment holds `CENTRAL_USERNAME`,
+documentation and Maven metadata. The core's only runtime dependency is the Kotlin
+standard library. The same run tests and stages the Android scanner's AAR,
+sources and API documentation into the same bundle, so both libraries are
+uploaded and published together with one request. The scanner's sources must
+also be unchanged from the selected tag, so the first tag that can publish it is
+the first release made after it was added. The `maven-central` environment holds `CENTRAL_USERNAME`,
 `CENTRAL_PASSWORD`, `MAVEN_GPG_PRIVATE_KEY` and `MAVEN_GPG_PASSPHRASE`.
 The Central credentials are the generated user-token pair, not login credentials.
 The public signing key is [kotlin/signing-key.asc](../kotlin/signing-key.asc),
@@ -187,7 +201,7 @@ Rotate the key before its expiry on 15 November 2028.
 The Maven workflow verifies every signature, uploads one signed bundle, waits
 for Central validation, then requests publication once. It retains the deployment
 identity even on failure. After Central reports publication, it compares public
-artefact bytes and runs an independent consumer against Maven Central.
+artefact bytes and runs independent JVM and Android consumers against Maven Central.
 
 Never rerun an uncertain publication blindly. Inspect the retained receipt,
 workflow logs and registry state first. A successful upload is separate from

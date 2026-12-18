@@ -50,6 +50,11 @@ jobs:
           MAVEN_GPG_PRIVATE_KEY: ''
           MAVEN_GPG_PASSPHRASE: ''
         run: ./kotlin/gradlew --project-dir kotlin --no-daemon --max-workers=2 --console=plain test publishAllPublicationsToStagingRepository
+      - name: Test and stage the unsigned Android scanner
+        env:
+          MAVEN_GPG_PRIVATE_KEY: ''
+          MAVEN_GPG_PASSPHRASE: ''
+        run: ./android/gradlew --project-dir android --no-daemon --max-workers=2 --console=plain :scanner:testReleaseUnitTest :scanner:lintRelease :scanner:publishReleasePublicationToStagingRepository
       - run: python3 scripts/check-maven.py
       - run: python3 scripts/publish-maven.py --dry-run
       - name: Retain unsigned artefacts and verification reports
@@ -61,6 +66,7 @@ jobs:
             kotlin/build/staging-deploy/
             kotlin/build/central-publication/
             kotlin/core/build/reports/tests/
+            android/scanner/build/reports/
           retention-days: 7
           if-no-files-found: warn
 
@@ -118,6 +124,11 @@ jobs:
           MAVEN_GPG_PRIVATE_KEY: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
           MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
         run: ./kotlin/gradlew --project-dir kotlin --no-daemon --max-workers=2 --console=plain test publishAllPublicationsToStagingRepository
+      - name: Test, sign and stage the Android scanner
+        env:
+          MAVEN_GPG_PRIVATE_KEY: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
+        run: ./android/gradlew --project-dir android --no-daemon --max-workers=2 --console=plain :scanner:testReleaseUnitTest :scanner:lintRelease :scanner:publishReleasePublicationToStagingRepository
       - run: python3 scripts/check-maven.py
       - name: Verify signatures, upload once, validate and publish
         id: central
@@ -136,6 +147,7 @@ jobs:
             kotlin/build/staging-deploy/
             kotlin/build/central-publication/
             kotlin/core/build/reports/tests/
+            android/scanner/build/reports/
           retention-days: 30
           if-no-files-found: warn
       - name: Remove temporary verification keyring

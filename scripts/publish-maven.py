@@ -41,8 +41,10 @@ def main():
     version = json.loads((ROOT / "package.json").read_text())["version"]
     if not re.fullmatch(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", version):
         raise RuntimeError("Expected a stable package version")
-    relative = Path("io/github/forgesworn/qr") / version
-    folder = ROOT / "kotlin/build/staging-deploy" / relative
+    # One bundle, one upload and one publication request for both libraries.
+    components = {"qr": (".jar", "-sources.jar", "-javadoc.jar", ".pom", ".module"),
+                  "qr-scanner": (".aar", "-sources.jar", "-javadoc.jar", ".pom", ".module")}
+    staging = ROOT / "kotlin/build/staging-deploy"
     output = ROOT / "kotlin/build/central-publication"
     output.mkdir(parents=True, exist_ok=True)
     receipt_path = output / "receipt.json"
@@ -52,30 +54,35 @@ def main():
         previous = json.loads(receipt_path.read_text())
         if previous.get("uploadAttempted"):
             raise RuntimeError("A previous upload receipt exists; inspect Central and retain it before any new attempt")
-    stem = f"qr-{version}"
-    payloads = {stem + suffix for suffix in (".jar", "-sources.jar", "-javadoc.jar", ".pom", ".module")}
     ns = {"m": "http://maven.apache.org/POM/4.0.0"}
-    pom = ET.parse(folder / f"{stem}.pom").getroot()
-    for key, expected in (("groupId", "io.github.forgesworn"), ("artifactId", "qr"), ("version", version)):
-        if pom.findtext("m:" + key, namespaces=ns) != expected:
-            raise RuntimeError(f"POM {key} does not match the release")
-    files = {}
-    for path in sorted(folder.iterdir()):
-        if path.is_symlink() or not path.is_file():
-            raise RuntimeError(f"Not a regular staged file: {path.name}")
-        name = path.name
-        for algorithm in ALGORITHMS:
-            if name.endswith("." + algorithm):
-                name = name[:-(len(algorithm) + 1)]
-                expected = hashlib.new(algorithm, (folder / name).read_bytes()).hexdigest()
-                if path.read_text().strip() != expected:
-                    raise RuntimeError(f"Invalid staged checksum: {path.name}")
-                break
-        base = name.removesuffix(".asc")
-        if base not in payloads:
-            raise RuntimeError(f"Unexpected staged file: {path.name}")
-        if path.name == name:
-            files[name] = path.read_bytes()
+    # Keys are paths inside the bundle, relative to the staging repository.
+    payloads, files = set(), {}
+    for artifact, suffixes in components.items():
+        relative = Path("io/github/forgesworn") / artifact / version
+        folder = staging / relative
+        stem = f"{artifact}-{version}"
+        expected_names = {stem + suffix for suffix in suffixes}
+        payloads |= {(relative / name).as_posix() for name in expected_names}
+        pom = ET.parse(folder / f"{stem}.pom").getroot()
+        for key, expected in (("groupId", "io.github.forgesworn"), ("artifactId", artifact), ("version", version)):
+            if pom.findtext("m:" + key, namespaces=ns) != expected:
+                raise RuntimeError(f"POM {key} does not match the release")
+        for path in sorted(folder.iterdir()):
+            if path.is_symlink() or not path.is_file():
+                raise RuntimeError(f"Not a regular staged file: {path.name}")
+            name = path.name
+            for algorithm in ALGORITHMS:
+                if name.endswith("." + algorithm):
+                    name = name[:-(len(algorithm) + 1)]
+                    expected = hashlib.new(algorithm, (folder / name).read_bytes()).hexdigest()
+                    if path.read_text().strip() != expected:
+                        raise RuntimeError(f"Invalid staged checksum: {path.name}")
+                    break
+            base = name.removesuffix(".asc")
+            if base not in expected_names:
+                raise RuntimeError(f"Unexpected staged file: {path.name}")
+            if path.name == name:
+                files[(relative / name).as_posix()] = path.read_bytes()
     if not payloads.issubset(files):
         raise RuntimeError("Missing binary, sources, API documentation, POM or Gradle metadata")
     if args.publish:
@@ -90,7 +97,7 @@ def main():
             if signature not in files:
                 raise RuntimeError(f"Missing detached signature: {signature}")
             verified = subprocess.run(["gpg", "--batch", "--no-auto-key-retrieve", "--homedir", home,
-                                       "--verify", str(folder / signature), str(folder / name)],
+                                       "--verify", str(staging / signature), str(staging / name)],
                                       capture_output=True, timeout=30)
             if verified.returncode:
                 raise RuntimeError(f"Detached signature verification failed: {signature}")
@@ -104,14 +111,15 @@ def main():
     bundle = output / f"forgesworn-qr-{version}.zip"
     with zipfile.ZipFile(bundle, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         for name, content in sorted(files.items()):
-            info = zipfile.ZipInfo((relative / name).as_posix(), date_time=(1980, 1, 1, 0, 0, 0))
+            info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
             info.compress_type = zipfile.ZIP_DEFLATED
             info.external_attr = 0o100644 << 16
             archive.writestr(info, content)
-    receipt = {"coordinate": f"io.github.forgesworn:qr:{version}", "publishingType": "USER_MANAGED",
+    receipt = {"coordinates": [f"io.github.forgesworn:{artifact}:{version}" for artifact in components],
+               "publishingType": "USER_MANAGED",
                "dryRun": not args.publish, "uploadAttempted": False,
                "bundleSha256": hashlib.sha256(bundle.read_bytes()).hexdigest(),
-               "files": {str(relative / name): hashlib.sha256(content).hexdigest() for name, content in sorted(files.items())}}
+               "files": {name: hashlib.sha256(content).hexdigest() for name, content in sorted(files.items())}}
 
     def save(state, **details):
         receipt.update(state=state, **details)
@@ -126,7 +134,7 @@ def main():
             with open(os.environ["GITHUB_OUTPUT"], "a") as file:
                 file.write(f"deployment_state={state}\n")
         print(json.dumps({"state": state, "deploymentId": receipt.get("deploymentId"),
-                          "coordinate": receipt["coordinate"]}), flush=True)
+                          "coordinates": receipt["coordinates"]}), flush=True)
 
     save("BUNDLED")
     if not args.publish:

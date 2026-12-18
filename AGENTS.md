@@ -77,7 +77,9 @@ npm run generate-vectors  # rebuild vectors/encode-vectors.json with ZXing (JDK 
   `kotlin/` through a composite build. Its build levels (AGP 8.7, Kotlin
   2.0.21, compileSdk 35, CameraX 1.4.1) are the oldest the ForgeSworn apps
   use; raise them only with those apps. AndroidX only: no Play services or
-  ML Kit. It is not yet published.
+  ML Kit. `release-maven.yml` stages it into the core's bundle, so it is
+  published with the core at the same version (not yet published).
+  `android/consumer/` is its Maven-only consumer app.
 
 ## Release
 
