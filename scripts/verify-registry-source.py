@@ -17,6 +17,6 @@ release = json.loads(subprocess.check_output([
     "gh", "release", "view", tag, "--repo", "forgesworn/qr", "--json", "isDraft,isPrerelease"
 ]))
 assert not release["isDraft"] and not release["isPrerelease"]
-paths = ["src", "wasm"] if registry == "jsr" else ["kotlin/core/src/main"]
+paths = ["src", "wasm"] if registry == "jsr" else ["kotlin/core/src/main", "android/scanner/src/main"]
 subprocess.run(["git", "diff", "--exit-code", ref, "HEAD", "--", *paths], cwd=root, check=True)
 print(f"{registry}: library sources match {tag}; packaging is from this workflow revision")

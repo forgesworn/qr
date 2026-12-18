@@ -1,8 +1,9 @@
 # QR scanner for Android
 
-`io.github.forgesworn:qr-scanner` (not yet published): a CameraX QR scanner
-view built on the ForgeSworn Kotlin decoder. AndroidX only, with no Play
-services or ML Kit.
+`io.github.forgesworn:qr-scanner`: a CameraX QR scanner view built on the
+ForgeSworn Kotlin decoder. AndroidX only, with no Play services or ML Kit. It is
+not yet published; from the next release, `release-maven.yml` publishes it to
+Maven Central with the core, at the same version.
 
 - Reads up to four codes per frame and takes the one nearest the box centre.
 - Preview and analysis share one viewport, so the box on screen is the region
@@ -55,3 +56,7 @@ cd android
 
 The build substitutes this repository's `kotlin/` core for the published one.
 Debug logs carry no decoded text: `adb shell setprop log.tag.QrScanner DEBUG`.
+
+`consumer/` is a separate app that takes the scanner only through Maven
+resolution. `scripts/check-maven.py` builds it against the staged artefacts,
+and the release readback builds it again against Maven Central.
