@@ -68,5 +68,6 @@ try {
     chrome.kill()
     await closed
   }
-  if (profile) rmSync(profile, { recursive: true, force: true })
+  // Chrome children can still be writing the profile just after it exits.
+  if (profile) rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
 }
