@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- An app can override any of these with a string of the same name. -->
+<resources>
+    <string name="qr_scanner_title">QR scanner</string>
+    <string name="qr_scanner_camera_description">Camera. Point it at a QR code. Tap to focus, pinch to zoom.</string>
+    <string name="qr_scanner_close">Close the scanner</string>
+    <string name="qr_scanner_light_on">Turn on the light</string>
+    <string name="qr_scanner_light_off">Turn off the light</string>
+    <string name="qr_scanner_hint_point">Point at a QR code</string>
+    <string name="qr_scanner_hint_tap_to_focus">Tap the code to focus</string>
+    <string name="qr_scanner_hint_move_back">Too close to focus. Move back a little</string>
+    <string name="qr_scanner_hint_move_back_or_wide">Too close to focus. Move back, or tap %1$s</string>
+    <string name="qr_scanner_hint_too_dark">Too dark. Find more light</string>
+    <string name="qr_scanner_hint_too_dark_light">Too dark. Tap the light</string>
+    <string name="qr_scanner_read">QR code read</string>
+    <string name="qr_scanner_paste">Paste a link</string>
+    <string name="qr_scanner_nothing_to_paste">Nothing to paste. Copy the link first.</string>
+    <string name="qr_scanner_paste_refused">That link can\'t be used here.</string>
+    <string name="qr_scanner_paused">Camera paused to save battery.\nTap to scan.</string>
+    <string name="qr_scanner_zoom_preset">Zoom %1$s</string>
+    <string name="qr_scanner_zoom_out">Zoom out</string>
+    <string name="qr_scanner_zoom_in">Zoom in</string>
+    <string name="qr_scanner_zoom">Camera zoom</string>
+</resources>

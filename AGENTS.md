@@ -20,6 +20,7 @@ npm run typecheck         # src and test, no emit
 npm run check             # typecheck + test
 npm run generate-vectors  # rebuild vectors/encode-vectors.json with ZXing (JDK needed)
 (cd kotlin && ./gradlew test)   # the Kotlin port against the same vectors and frames
+(cd android && ./gradlew :scanner:testDebugUnitTest :scanner:lintRelease)  # the Android scanner view
 (cd rust && cargo test)         # the Rust port against the conformance pack
 ```
 
@@ -71,6 +72,12 @@ npm run generate-vectors  # rebuild vectors/encode-vectors.json with ZXing (JDK 
   vendored as a unit, so keep it self-contained (no Android or third-party
   imports). `kotlin/core/src/test/` reads `vectors/` and uses ZXing as a
   test-only oracle.
+- `android/` - a separate Gradle build for the CameraX scanner view
+  (`android/scanner`, package `dev.forgesworn.qr.scanner`), built against
+  `kotlin/` through a composite build. Its build levels (AGP 8.7, Kotlin
+  2.0.21, compileSdk 35, CameraX 1.4.1) are the oldest the ForgeSworn apps
+  use; raise them only with those apps. AndroidX only: no Play services or
+  ML Kit. It is not yet published.
 
 ## Release
 

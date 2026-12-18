@@ -1,0 +1,22 @@
+# The oldest versions the ForgeSworn Android apps build with, so adding the
+# scanner never forces an app to move: AGP 8.7, Kotlin 2.0.21, compileSdk 35.
+# CameraX 1.5 and later need compileSdk 36 (1.6 also AGP 8.9.1); an app that
+# already uses a newer CameraX resolves to its own version.
+[versions]
+agp = "8.7.3"
+kotlin = "2.0.21"
+camerax = "1.4.1"
+activity = "1.9.3"
+junit = "4.13.2"
+
+[libraries]
+camera-core = { group = "androidx.camera", name = "camera-core", version.ref = "camerax" }
+camera-camera2 = { group = "androidx.camera", name = "camera-camera2", version.ref = "camerax" }
+camera-lifecycle = { group = "androidx.camera", name = "camera-lifecycle", version.ref = "camerax" }
+camera-view = { group = "androidx.camera", name = "camera-view", version.ref = "camerax" }
+activity = { group = "androidx.activity", name = "activity", version.ref = "activity" }
+junit = { group = "junit", name = "junit", version.ref = "junit" }
+
+[plugins]
+android-library = { id = "com.android.library", version.ref = "agp" }
+kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
